@@ -80,6 +80,7 @@ jobs:
           python3 app-overlay/patch-screens-311.py
           python3 app-overlay/patch-screens-312.py
           python3 app-overlay/patch-screens-313.py
+          python3 app-overlay/patch-ui-314.py
       - name: Upgrade Capacitor packages to v8
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"

@@ -75,6 +75,7 @@ jobs:
           python3 app-overlay/patch-screens-311.py
           python3 app-overlay/patch-screens-312.py
           python3 app-overlay/patch-screens-313.py
+          python3 app-overlay/patch-ui-314.py
       - name: Preserve patched source for integration review
         uses: actions/upload-artifact@v4
         with:
