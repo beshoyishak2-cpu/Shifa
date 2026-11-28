@@ -81,6 +81,7 @@ jobs:
           python3 app-overlay/patch-fixes-319.py
           python3 app-overlay/patch-homefood-320.py
           python3 app-overlay/patch-admin-control-321.py
+          python3 app-overlay/patch-popular-322.py
       - name: Preserve patched source for integration review
         uses: actions/upload-artifact@v4
         with:
