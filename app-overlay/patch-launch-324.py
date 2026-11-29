@@ -309,6 +309,22 @@ oldj = "return response.status===204?null:response.json();"
 assert L.count(oldj) == 1
 L = L.replace(oldj, "const txt=await response.text();return txt?JSON.parse(txt):null;")
 wr('src/LocationSystem.tsx', L)
+# store logo fallback: restaurant icon was the word 'restaurant', not an emoji
+rep("restaurant:{label:'مطاعم',icon:'restaurant'}", "restaurant:{label:'مطاعم',icon:'🍴'}")
+# tracking card: no made-up captain before a driver accepts
+rep("<div className=\"saree-captain\"><span className=\"saree-captain-avatar\">{(trackingOrder.driver||'ك').trim().slice(0,1)}</span>", "{(orders.find(x=>x.id===trackingOrder.id)?.courierId||trackingOrder.courierId)?<div className=\"saree-captain\"><span className=\"saree-captain-avatar\">{(trackingOrder.driver||'ك').trim().slice(0,1)}</span>")
+rep("aria-label=\"محادثة\"><MessageCircle size={17}/></button></div></div></div></div>}", "aria-label=\"محادثة\"><MessageCircle size={17}/></button></div>:<div className=\"saree-captain\"><span className=\"saree-captain-avatar\"><Clock3 size={18}/></span><div className=\"saree-captain-info\"><b>بندوّر لك على كابتن</b><small>هيظهر هنا أول ما كابتن يقبل طلبك</small></div></div>}</div></div></div>}")
+# driver home: fake 4.9 rating
+rep('<div className="saree-mstat"><b>4.9</b><small>تقييمك</small></div>','<div className="saree-mstat"><b>جديد</b><small>تقييمك</small></div>')
+# order: make sure the chosen address exists on THIS account before ordering
+rep("if(profileError)throw profileError;const {data,error}=await supabase.rpc('create_shifa_order',{p_merchant_id:cartStore,p_address_id:address.id,", "if(profileError)throw profileError;const addrId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(address.id||'')?address.id:crypto.randomUUID();const {error:addrErr}=await supabase.from('customer_addresses').upsert({id:addrId,customer_id:user.id,label:address.name||'المنزل',area:address.area,street:address.street,address_text:[address.area,address.street,address.landmark,address.unit].filter(Boolean).join(' - '),landmark:address.landmark||null,unit_details:address.unit||null,latitude:address.lat,longitude:address.lng,is_default:false},{onConflict:'id'});if(addrErr)throw addrErr;const {data,error}=await supabase.rpc('create_shifa_order',{p_merchant_id:cartStore,p_address_id:addrId,")
+# address id copied from another account (localStorage) hits RLS on upsert: only reuse an id this account already owns
+L = rd('src/LocationSystem.tsx')
+o1="const item={...current,id:validUuid(current.id)?current.id:crypto.randomUUID()};"
+assert L.count(o1)==1
+L = L.replace(o1, "let ownId='';if(validUuid(current.id)){try{const mine=await dbRequest('customer_addresses?select=id&id=eq.'+current.id);if(Array.isArray(mine)&&mine.length)ownId=current.id}catch{}}const item={...current,id:ownId||crypto.randomUUID()};")
+wr('src/LocationSystem.tsx', L)
+rep("const addrId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(address.id||'')?address.id:crypto.randomUUID();", "const {data:ownAddr}=await supabase.from('customer_addresses').select('id').eq('id',address.id||'00000000-0000-0000-0000-000000000000').maybeSingle();const addrId=ownAddr?.id||crypto.randomUUID();")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
