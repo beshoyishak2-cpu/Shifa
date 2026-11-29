@@ -353,6 +353,10 @@ M = M.replace(om, "  try { await PushNotifications.createChannel({ id: 'orders',
 wr('src/lib/mobile.ts', M)
 rep("import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile';", "import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp, registerDevicePush } from './lib/mobile';")
 rep(" useEffect(()=>{const syncAddress=", " useEffect(()=>{if(!backendReady||!supabase||!currentUserId||!isNativeApp())return;let off=false;const sb=supabase;registerDevicePush(async tok=>{if(off)return;try{await sb.rpc('saree_register_device',{p_token:tok,p_platform:'android'})}catch{}}).catch(()=>{});return()=>{off=true}},[currentUserId]);\n useEffect(()=>{const syncAddress=")
+# uploaded store photo was drawn at full size (avatar spans had no rule for img)
+c0 = rd('src/style.css')
+c0 += "\n.saree-avatar{overflow:hidden;position:relative}.saree-avatar img{display:block;width:100%;height:100%;max-width:100%;object-fit:cover;border-radius:inherit}\n.saree-upload-preview{overflow:hidden}.saree-upload-preview img{display:block;width:100%;height:100%;object-fit:cover}\n"
+wr('src/style.css', c0)
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
