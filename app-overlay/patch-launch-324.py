@@ -58,6 +58,8 @@ rep(".then(({data,error}:any)=>{if(live&&!error&&Array.isArray(data))setTopCount
 rep(".then(({data,error}:any)=>{if(live&&!error&&data&&data.length)setHomeSections(data)})};load();",
     ".then(({data,error}:any)=>{if(live&&!error&&data&&data.length)setHomeSections(data);if(live)setSectionsDone(true)},()=>{if(live)setSectionsDone(true)})};load();")
 
+# 7b. an older always-mounted splash instance must go (the new one is controlled by splashDone)
+rep("<SareePullToRefresh/><SareeSplash/><LocationSystem/>", "<SareePullToRefresh/><LocationSystem/>")
 # 8. render splash; skeleton only without cached data
 rep(" <header>{tabHistory.length||selectedStore||", " {!splashDone&&<SareeSplash/>}\n <header>{tabHistory.length||selectedStore||")
 rep("{catalogLoading&&<div className=\"saree-catalog-skeleton\"", "{catalogLoading&&!stores.length&&<div className=\"saree-catalog-skeleton\"")
