@@ -345,6 +345,14 @@ rep("if(m)return 'https://www.google.com/maps/dir/?api=1&destination='+m[1]+','+
 rep("return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest);", "return 'geo:0,0?q='+encodeURIComponent(dest);")
 rep('href={sareeRouteUrl(o)} target="_blank" rel="noreferrer">افتح الطريق في الخرائط', 'href={sareeRouteUrl(o)}>افتح الطريق في الخرائط')
 rep('<a href={o.deliveryMapUrl} target="_blank" rel="noreferrer">فتح موقع التسليم على الخريطة ↗</a>', '<a href={sareeRouteUrl(o)}>فتح موقع التسليم على الخريطة ↗</a>')
+# phone push: create the notification channel and register this phone's token for the signed-in account
+M = rd('src/lib/mobile.ts')
+om = "  await PushNotifications.register();"
+assert M.count(om) == 1
+M = M.replace(om, "  try { await PushNotifications.createChannel({ id: 'orders', name: 'الطلبات', description: 'إشعارات الطلبات', importance: 5, visibility: 1, vibration: true }); } catch { /* channel is optional */ }\n  await PushNotifications.register();")
+wr('src/lib/mobile.ts', M)
+rep("import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile';", "import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp, registerDevicePush } from './lib/mobile';")
+rep(" useEffect(()=>{const syncAddress=", " useEffect(()=>{if(!backendReady||!supabase||!currentUserId||!isNativeApp())return;let off=false;const sb=supabase;registerDevicePush(async tok=>{if(off)return;try{await sb.rpc('saree_register_device',{p_token:tok,p_platform:'android'})}catch{}}).catch(()=>{});return()=>{off=true}},[currentUserId]);\n useEffect(()=>{const syncAddress=")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
