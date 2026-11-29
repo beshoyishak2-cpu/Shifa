@@ -301,6 +301,14 @@ rep("<section className=\"panel\"><h2>ملخص التشغيل</h2>", "<SareeRepo
 
 # checkout: tell the customer why the order did not go (toast was hidden behind the sheet) and open the address editor
 rep("notify('أكمل الاسم ورقم الهاتف والعنوان قبل تأكيد الطلب');return;}", "notify('أكمل الاسم ورقم الهاتف والعنوان قبل تأكيد الطلب');if(backendReady&&!address.street.trim())window.dispatchEvent(new Event('saree3:open-address'));return;}")
+# order errors: show the real server message (it was an object, so the app said "unknown error")
+rep("notify('لم يتم إرسال الطلب: '+(e instanceof Error?e.message:'خطأ غير معروف'));", "notify('لم يتم إرسال الطلب: '+([(e as any)?.message,(e as any)?.details,(e as any)?.hint,(e as any)?.code].filter(Boolean).join(' | ')||'خطأ غير معروف'));")
+# address save: a 201 with an empty body is a success (return=minimal), do not call response.json() on it
+L = rd('src/LocationSystem.tsx')
+oldj = "return response.status===204?null:response.json();"
+assert L.count(oldj) == 1
+L = L.replace(oldj, "const txt=await response.text();return txt?JSON.parse(txt):null;")
+wr('src/LocationSystem.tsx', L)
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
