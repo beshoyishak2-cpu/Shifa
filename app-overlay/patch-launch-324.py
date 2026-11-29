@@ -325,6 +325,8 @@ assert L.count(o1)==1
 L = L.replace(o1, "let ownId='';if(validUuid(current.id)){try{const mine=await dbRequest('customer_addresses?select=id&id=eq.'+current.id);if(Array.isArray(mine)&&mine.length)ownId=current.id}catch{}}const item={...current,id:ownId||crypto.randomUUID()};")
 wr('src/LocationSystem.tsx', L)
 rep("const addrId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(address.id||'')?address.id:crypto.randomUUID();", "const {data:ownAddr}=await supabase.from('customer_addresses').select('id').eq('id',address.id||'00000000-0000-0000-0000-000000000000').maybeSingle();const addrId=ownAddr?.id||crypto.randomUUID();")
+# driver approval: through the admin-only function (direct table write is blocked by RLS)
+rep("const {error}=await supabase.from('courier_profiles').upsert({user_id:id,is_verified:verified,is_available:false});if(error){notify('تعذر اعتماد المندوب. '+sareeErr(error));return;}", "const {error}=await supabase.rpc('saree_set_courier_verified',{p_user_id:id,p_verified:verified});if(error){notify('تعذر اعتماد المندوب: '+([(error as any)?.message,(error as any)?.hint,(error as any)?.code].filter(Boolean).join(' | ')));return;}")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
