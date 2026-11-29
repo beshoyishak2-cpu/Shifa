@@ -299,11 +299,15 @@ rep("<details className=\"saree-merchant-sales\">", r"""<details className="sare
   <details className="saree-merchant-sales">""")
 rep("<section className=\"panel\"><h2>ملخص التشغيل</h2>", "<SareeReport admin rows={orders} title=\"تقارير الإدارة\" fileName=\"sari3-admin-report\" notify={notify}/><section className=\"panel\"><h2>ملخص التشغيل</h2>")
 
+# checkout: tell the customer why the order did not go (toast was hidden behind the sheet) and open the address editor
+rep("notify('أكمل الاسم ورقم الهاتف والعنوان قبل تأكيد الطلب');return;}", "notify('أكمل الاسم ورقم الهاتف والعنوان قبل تأكيد الطلب');if(backendReady&&!address.street.trim())window.dispatchEvent(new Event('saree3:open-address'));return;}")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
 c += r"""
 /* stage2-329 */
+.toast{z-index:2147483647 !important}
+.s3-loc-overlay{z-index:2147483646 !important}
 .saree-bell{position:relative}
 .saree-bell-dot{position:absolute;top:-3px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#D24A43;color:#fff;font-size:10.5px;font-style:normal;font-weight:900;display:grid;place-items:center;border:2px solid #fff}
 .s2-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
