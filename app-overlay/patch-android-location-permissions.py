@@ -8,6 +8,7 @@ xml = manifest.read_text()
 permissions = [
     "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.POST_NOTIFICATIONS",
 ]
 for permission in permissions:
     tag = f'<uses-permission android:name="{permission}" />'
@@ -19,3 +20,31 @@ for permission in permissions:
         xml = xml[:end + 1] + "\\n    " + tag + xml[end + 1:]
 manifest.write_text(xml)
 print("Added foreground coarse and fine location permissions.")
+
+# Firebase client config (public by design, it ships inside the APK). Needed for phone push.
+import json
+firebase = {
+    "project_info": {
+        "project_number": "374668418254",
+        "project_id": "sari3-b2218",
+        "storage_bucket": "sari3-b2218.firebasestorage.app",
+    },
+    "client": [{
+        "client_info": {
+            "mobilesdk_app_id": "1:374668418254:android:b5a04e06186575691d849f",
+            "android_client_info": {"package_name": "com.sari3.app"},
+        },
+        "oauth_client": [],
+        "api_key": [{"current_key": "AIzaSyBQxBcIUDq9CcT2FTnmh84CPPPmMAi4T_o"}],
+        "services": {"appinvite_service": {"other_platform_oauth_client": []}},
+    }],
+    "configuration_version": "1",
+}
+Path("android/app/google-services.json").write_text(json.dumps(firebase, indent=2))
+print("Wrote android/app/google-services.json and the notification permission.")
+try:
+    app_id = json.loads(Path("capacitor.config.json").read_text(encoding="utf-8")).get("appId")
+    if app_id != "com.sari3.app":
+        print("WARNING: appId is", app_id, "but Firebase is registered for com.sari3.app. Push will not work until they match.")
+except Exception as exc:
+    print("Could not read capacitor.config.json:", exc)
