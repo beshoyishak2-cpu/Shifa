@@ -145,4 +145,237 @@ c += """
 }
 """
 wr('src/style.css', c)
-print('patch-launch-324 applied ok')
+
+TSX = r'''import { useMemo, useState } from 'react';
+
+type Line = { productName?: string; qty: number; lineTotal?: number; unitPrice?: number };
+export type ReportRow = { id: string; number: string; storeName: string; status: string; total: number; delivery: number; createdAt: string; payment: string; lines: Line[] };
+
+const DAY = 86400000;
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const egp = (n: number) => `${Math.round(n).toLocaleString('ar-EG')} ج.م`;
+const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+export default function SareeReport({ rows, title, fileName, admin, notify }: { rows: ReportRow[]; title: string; fileName: string; admin?: boolean; notify: (s: string) => void }) {
+  const [days, setDays] = useState(7);
+  const [csvText, setCsvText] = useState('');
+  const d = useMemo(() => {
+    const today = dayStart(new Date());
+    const from = days === 0 ? 0 : today - (days - 1) * DAY;
+    const inRange = rows.filter(r => new Date(r.createdAt).getTime() >= from);
+    const done = inRange.filter(r => r.status === 'تم التسليم');
+    const cancelled = inRange.filter(r => r.status === 'ملغي').length;
+    const running = inRange.length - done.length - cancelled;
+    const sales = done.reduce((a, r) => a + r.total, 0);
+    const n = days === 0 ? 30 : days;
+    const bars = Array.from({ length: n }, (_, k) => {
+      const t = today - (n - 1 - k) * DAY;
+      const day = done.filter(r => { const x = new Date(r.createdAt).getTime(); return x >= t && x < t + DAY; });
+      const dt = new Date(t);
+      return { total: day.reduce((a, r) => a + r.total, 0), count: day.length, label: n <= 7 ? dt.toLocaleDateString('ar-EG', { weekday: 'short' }) : dt.toLocaleDateString('ar-EG', { day: 'numeric' }) };
+    });
+    const prod = new Map<string, { qty: number; sum: number }>();
+    done.forEach(r => r.lines.forEach(l => { const k = l.productName || 'صنف'; const p = prod.get(k) || { qty: 0, sum: 0 }; p.qty += l.qty; p.sum += l.lineTotal ?? (l.unitPrice || 0) * l.qty; prod.set(k, p); }));
+    const topProducts = [...prod.entries()].sort((a, b) => b[1].qty - a[1].qty).slice(0, 5);
+    const st = new Map<string, number>();
+    done.forEach(r => st.set(r.storeName, (st.get(r.storeName) || 0) + r.total));
+    const topStores = [...st.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return { inRange, done, cancelled, running, sales, bars, topProducts, topStores, max: Math.max(1, ...bars.map(b => b.total)) };
+  }, [rows, days]);
+
+  const exportCsv = async () => {
+    const head = ['رقم الطلب', 'التاريخ', 'المتجر', 'الحالة', 'قيمة المنتجات', 'التوصيل', 'الدفع'];
+    const body = d.inRange.map(r => [r.number, new Date(r.createdAt).toLocaleString('en-GB'), r.storeName, r.status, r.total, r.delivery, r.payment].map(csvCell).join(','));
+    const csv = '\ufeff' + [head.map(csvCell).join(','), ...body].join('\n');
+    try {
+      if ((navigator as any).share) { await (navigator as any).share({ title: fileName, text: csv }); return; }
+    } catch (e: any) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(csv); notify('تم نسخ التقرير. الصقه في أي ملاحظة أو واتساب'); return; } catch { /* fall through */ }
+    setCsvText(csv);
+  };
+
+  const chips: [number, string][] = [[7, '٧ أيام'], [30, '٣٠ يوم'], [0, 'الكل']];
+  return (
+    <section className="saree-report">
+      <div className="saree-report-head">
+        <h2>{title}</h2>
+        <div className="saree-report-chips">{chips.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} onClick={() => setDays(v)}>{l}</button>)}</div>
+      </div>
+      <div className="saree-report-kpis">
+        <div><b className="lime">{egp(d.sales)}</b><small>المبيعات</small></div>
+        <div><b>{d.done.length.toLocaleString('ar-EG')}</b><small>طلب مسلّم</small></div>
+        <div><b>{d.done.length ? egp(d.sales / d.done.length) : '٠'}</b><small>متوسط الطلب</small></div>
+        <div><b>{d.running.toLocaleString('ar-EG')} / {d.cancelled.toLocaleString('ar-EG')}</b><small>جارٍ / ملغي</small></div>
+      </div>
+      <div className="saree-report-bars" role="img" aria-label="المبيعات حسب اليوم">
+        {d.bars.map((b, i) => <div className="bar" key={i} title={`${egp(b.total)} · ${b.count}`}><i style={{ height: `${Math.max(b.total ? 8 : 3, (b.total / d.max) * 100)}%` }} /><small>{b.label}</small></div>)}
+      </div>
+      {d.topProducts.length > 0 && <div className="saree-report-list"><h3>الأكثر مبيعًا</h3>{d.topProducts.map(([n, p]) => <div key={n}><span>{n}</span><small>{p.qty.toLocaleString('ar-EG')} قطعة</small><b>{egp(p.sum)}</b></div>)}</div>}
+      {admin && d.topStores.length > 0 && <div className="saree-report-list"><h3>أعلى المتاجر</h3>{d.topStores.map(([n, v]) => <div key={n}><span>{n}</span><b>{egp(v)}</b></div>)}</div>}
+      {!d.inRange.length && <p className="saree-report-empty">لا توجد طلبات في الفترة دي.</p>}
+      <button className="saree-report-export" onClick={() => void exportCsv()} disabled={!d.inRange.length}>تصدير التقرير (CSV)</button>
+      {csvText && <textarea className="saree-report-csv" readOnly value={csvText} onFocus={e => e.currentTarget.select()} />}
+      <small className="saree-report-note">الأرقام من آخر الطلبات المحمّلة في التطبيق (حتى ١٠٠ طلب). المبيعات = قيمة المنتجات للطلبات المسلّمة بدون التوصيل.</small>
+    </section>
+  );
+}
+'''
+# ===== stage 2 (329): notifications, ratings, hours, reports, forgot-password =====
+s = rd('src/App.tsx')
+wr('src/SareeReport.tsx', TSX)
+
+rep("import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile';",
+    "import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile'; import SareeReport from './SareeReport';")
+
+# helpers (module level)
+rep("function SareePullToRefresh(){", r"""const SARI3_SUPPORT_PHONE:string='+201555521413';
+const sareeBeep=()=>{try{const A:any=(window as any).AudioContext||(window as any).webkitAudioContext;if(!A)return;const c=new A();const t=c.currentTime;[[880,0],[1175,.16]].forEach(([f,d]:any)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.28);o.connect(g);g.connect(c.destination);o.start(t+d);o.stop(t+d+.3)});window.setTimeout(()=>{try{c.close()}catch{}},900);if(navigator.vibrate)navigator.vibrate([120,60,120])}catch{}};
+const sareeRt=(r:any)=>Number(r)>0?Number(r).toFixed(1):'جديد';
+const sareeCairoHM=()=>{try{return new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())}catch{return ''}};
+const sareeInHours=(h:any)=>{if(!h||!h.auto)return true;const n=sareeCairoHM();if(!n)return true;const f=String(h.open_from||'09:00').slice(0,5),t=String(h.open_to||'23:00').slice(0,5);return f<=t?(n>=f&&n<=t):(n>=f||n<=t)};
+function SareePullToRefresh(){""")
+
+# state
+rep("[catalogFailed,setCatalogFailed]=useState(false);",
+    "[catalogFailed,setCatalogFailed]=useState(false);const [notifs,setNotifs]=useState<any[]>([]),[notifFresh,setNotifFresh]=useState<string[]>([]),[ratings,setRatings]=useState<Record<string,{avg:number;n:number}>>({}),[hours,setHours]=useState<Record<string,any>>({}),[ratedOrders,setRatedOrders]=useState<string[]>([]),[rateOrder,setRateOrder]=useState<Order|null>(null),[rateStars,setRateStars]=useState(0),[rateComment,setRateComment]=useState(''),[hoursDraft,setHoursDraft]=useState({auto:false,from:'09:00',to:'23:00'}),[clock,setClock]=useState(0);")
+
+# effects + functions
+rep(" const count=cart.reduce", r""" useEffect(()=>{const t=window.setInterval(()=>setClock(v=>v+1),60000);return()=>window.clearInterval(t)},[]);
+ useEffect(()=>{if(!backendReady||!supabase||!currentUserId){setNotifs([]);return;}let live=true;const sb=supabase;const pull=async()=>{const {data}=await sb.from('saree_notifications').select('id,title,body,order_id,read_at,created_at').order('created_at',{ascending:false}).limit(40);if(!live||!Array.isArray(data))return;setNotifs(prev=>{const seen=new Set(prev.map((x:any)=>x.id));const fresh=data.filter((x:any)=>!seen.has(x.id)&&!x.read_at);if(prev.length&&fresh.length){sareeBeep();notify(fresh[0].title)}return data})};void pull();const ch=sb.channel('saree3-notifs-'+currentUserId).on('postgres_changes',{event:'INSERT',schema:'public',table:'saree_notifications',filter:'user_id=eq.'+currentUserId},(p:any)=>{if(!live)return;const n=p.new;if(!n)return;setNotifs(prev=>prev.some((x:any)=>x.id===n.id)?prev:[n,...prev].slice(0,40));sareeBeep();notify(n.title);void refreshOrders()}).subscribe();const timer=window.setInterval(()=>{void pull()},60000);return()=>{live=false;window.clearInterval(timer);void sb.removeChannel(ch)}},[currentUserId,signedInPhone]);
+ const unreadCount=notifs.filter((x:any)=>!x.read_at).length;
+ const openNotifs=()=>{if(!backendReady||!supabase||!currentUserId){notify('سجّل دخولك عشان تشوف الإشعارات');return;}setNotifFresh(notifs.filter((x:any)=>!x.read_at).map((x:any)=>x.id));setModal('notifs');if(unreadCount){setNotifs(v=>v.map((x:any)=>x.read_at?x:{...x,read_at:new Date().toISOString()}));void supabase.rpc('saree_mark_notifications_read')}};
+ const loadRatings=async()=>{if(!backendReady||!supabase)return;const {data,error}=await supabase.rpc('saree_merchant_ratings');if(error||!Array.isArray(data))return;const m:Record<string,{avg:number;n:number}>={};data.forEach((r:any)=>{m[String(r.merchant_id)]={avg:Number(r.avg_rating),n:Number(r.rating_count)}});setRatings(m)};
+ useEffect(()=>{void loadRatings()},[signedInPhone,stores.length]);
+ useEffect(()=>{if(!backendReady||!supabase||!currentUserId){setRatedOrders([]);return;}let live=true;void supabase.from('saree_reviews').select('order_id').then(({data}:any)=>{if(live&&Array.isArray(data))setRatedOrders(data.map((x:any)=>String(x.order_id)))});return()=>{live=false}},[currentUserId,signedInPhone]);
+ useEffect(()=>{if(!backendReady||!supabase)return;let live=true;void supabase.from('saree_merchant_hours').select('merchant_id,auto,open_from,open_to').then(({data}:any)=>{if(!live||!Array.isArray(data))return;const m:Record<string,any>={};data.forEach((r:any)=>{m[String(r.merchant_id)]=r});setHours(m)});return()=>{live=false}},[signedInPhone,stores.length]);
+ useEffect(()=>{const h=hours[merchantStoreRows[0]?.id];if(h)setHoursDraft({auto:!!h.auto,from:String(h.open_from||'09:00').slice(0,5),to:String(h.open_to||'23:00').slice(0,5)})},[hours,merchantStoreRows.length]);
+ const storeRating=(id:string,fallback?:any)=>sareeRt(ratings[id]?.avg??(backendReady?0:fallback));
+ const sOpen=(x:any)=>!!x?.open&&(void clock,sareeInHours(hours[x.id]));
+ const submitRating=async()=>{if(!rateOrder||!supabase)return;if(rateStars<1){notify('اختار عدد النجوم الأول');return;}const {error}=await supabase.rpc('saree_rate_order',{p_order_id:rateOrder.id,p_merchant_rating:rateStars,p_courier_rating:null,p_comment:rateComment.trim()||null});if(error){notify('تعذر إرسال التقييم: '+sareeErr(error));return;}setRatedOrders(v=>[...v,rateOrder.id]);setModal('');setRateOrder(null);notify('شكرًا على تقييمك');void loadRatings()};
+ const saveHours=async(id:string)=>{if(!backendReady||!supabase){notify('ساعات العمل بتتحفظ مع الخادم فقط');return;}const {error}=await supabase.rpc('saree_set_merchant_hours',{p_merchant_id:id,p_auto:hoursDraft.auto,p_from:hoursDraft.from,p_to:hoursDraft.to});if(error){notify('تعذر حفظ المواعيد: '+sareeErr(error));return;}setHours(v=>({...v,[id]:{merchant_id:id,auto:hoursDraft.auto,open_from:hoursDraft.from,open_to:hoursDraft.to}}));notify('تم حفظ مواعيد العمل')};
+ const count=cart.reduce""")
+
+# isClosed / open flags honour working hours
+rep("const isClosed=(id:string)=>stores.find(x=>x.id===id)?.open===false;", "const isClosed=(id:string)=>stores.find(x=>x.id===id)?.open===false||!sareeInHours(hours[id]);")
+rep("const okP=(p:Product)=>p.available&&stores.find(x=>x.id===p.storeId)?.open===true;", "const okP=(p:Product)=>p.available&&stores.find(x=>x.id===p.storeId)?.open===true&&sareeInHours(hours[p.storeId]);")
+assert s.count("{s.open?'oc-open':'oc-closed'}")==2
+s=s.replace("{s.open?'oc-open':'oc-closed'}","{sOpen(s)?'oc-open':'oc-closed'}")
+assert s.count("{s.open?'● مفتوح الآن':'● مغلق الآن'}")==2
+s=s.replace("{s.open?'● مفتوح الآن':'● مغلق الآن'}","{sOpen(s)?'● مفتوح الآن':'● مغلق الآن'}")
+assert s.count("(s.open?'is-open':'is-closed')")==2
+s=s.replace("(s.open?'is-open':'is-closed')","(sOpen(s)?'is-open':'is-closed')")
+assert s.count("{s.open?'مفتوح الآن':'مغلق الآن'}")==2
+s=s.replace("{s.open?'مفتوح الآن':'مغلق الآن'}","{sOpen(s)?'مفتوح الآن':'مغلق الآن'}")
+rep("{stores.find(s=>s.id===selectedStore)?.open?'مفتوح الآن':'مغلق الآن'}", "{sOpen(stores.find(s=>s.id===selectedStore))?'مفتوح الآن':'مغلق الآن'}")
+
+# real ratings (no fake 4.7)
+rep("★ {stores.find(s=>s.id===selectedStore)?.rating}", "★ {storeRating(selectedStore||'',stores.find(s=>s.id===selectedStore)?.rating)}")
+assert s.count("<span>★ {s.rating}</span>")==2
+s=s.replace("<span>★ {s.rating}</span>","<span>★ {storeRating(s.id,s.rating)}</span>")
+rep("★ {stores.find(s=>s.id===optionProduct.storeId)?.rating} ·", "★ {storeRating(optionProduct.storeId,stores.find(s=>s.id===optionProduct.storeId)?.rating)} ·")
+rep("const rating=stores.find(x=>x.id===m0?.id)?.rating||'4.7';", "const rating=storeRating(m0?.id||'',stores.find(x=>x.id===m0?.id)?.rating);")
+rep("<small><Star size={12} className=\"saree-star\"/> ٤٫٩ · دراجة نارية</small>", "<small>دراجة نارية</small>")
+
+# rate button on past orders
+rep("<button className=\"saree-order-reorder\" onClick={()=>reorder(o)}>إعادة الطلب</button>}",
+    "<><button className=\"saree-order-reorder\" onClick={()=>reorder(o)}>إعادة الطلب</button>{backendReady&&o.status==='تم التسليم'&&o.kind==='طلب متجر'&&!ratedOrders.includes(o.id)&&<button className=\"saree-order-reorder rate\" onClick={()=>{setRateOrder(o);setRateStars(0);setRateComment('');setModal('rate')}}>قيّم الطلب</button>}</>}")
+
+# bell
+rep("<button className=\"icon-btn\" aria-label=\"الإشعارات\" onClick={()=>notify('الإشعارات الفعلية تحتاج ربط FCM وخادم الإرسال')}><Bell/></button>",
+    "<button className=\"icon-btn saree-bell\" aria-label=\"الإشعارات\" onClick={openNotifs}><Bell/>{unreadCount>0&&<i className=\"saree-bell-dot\">{unreadCount>9?'9+':unreadCount}</i>}</button>")
+
+# modals: notifications, rating, forgot password
+rep("{modal==='product-options'&&optionProduct&&", r"""{modal==='notifs'&&<div className="overlay saree-item-overlay" onClick={()=>setModal('')}><div className="dialog saree-item-sheet saree-notif-sheet" onClick={e=>e.stopPropagation()}><div className="s2-head"><h2>الإشعارات</h2><button className="saree-circle-btn" aria-label="إغلاق" onClick={()=>setModal('')}><X size={16}/></button></div>{!notifs.length&&<div className="saree-empty-card">لا توجد إشعارات حتى الآن.</div>}{notifs.map((n:any)=><div className={'saree-notif'+(notifFresh.includes(n.id)?' fresh':'')} key={n.id}><span className="saree-notif-ico"><Bell size={18}/></span><div className="saree-notif-txt"><b>{n.title}</b><p>{n.body}</p><small>{new Date(n.created_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></div>{notifFresh.includes(n.id)&&<i className="saree-notif-dot" aria-label="جديد"/>}</div>)}<small className="saree-notif-note">الإشعارات بتوصلك والتطبيق مفتوح.</small></div></div>}
+ {modal==='rate'&&rateOrder&&<div className="overlay saree-item-overlay" onClick={()=>setModal('')}><div className="dialog saree-item-sheet saree-rate-sheet" onClick={e=>e.stopPropagation()}><div className="s2-head"><h2>قيّم {rateOrder.storeName}</h2><button className="saree-circle-btn" aria-label="إغلاق" onClick={()=>setModal('')}><X size={16}/></button></div><div className="saree-rate-stars" role="radiogroup" aria-label="التقييم">{[1,2,3,4,5].map(n=><button key={n} type="button" role="radio" aria-checked={rateStars===n} aria-label={n+' نجوم'} className={n<=rateStars?'on':''} onClick={()=>setRateStars(n)}>★</button>)}</div><textarea className="saree-rate-comment" rows={3} maxLength={500} placeholder="اكتب رأيك (اختياري)" value={rateComment} onChange={e=>setRateComment(e.target.value)}/><button className="s2-btn lime" onClick={()=>void submitRating()}>إرسال التقييم</button></div></div>}
+ {modal==='forgot'&&<div className="overlay saree-item-overlay" onClick={()=>setModal('')}><div className="dialog saree-item-sheet saree-forgot-sheet" onClick={e=>e.stopPropagation()}><div className="s2-head"><h2>نسيت كلمة السر؟</h2><button className="saree-circle-btn" aria-label="إغلاق" onClick={()=>setModal('')}><X size={16}/></button></div><p>مفيش استرجاع تلقائي دلوقتي. كلّم إدارة سريع وابعتلهم رقم موبايلك المسجل، وهيعيدوا لك كلمة سر جديدة.</p>{SARI3_SUPPORT_PHONE&&<div className="saree-forgot-actions"><a className="s2-btn lime" href={'https://wa.me/'+SARI3_SUPPORT_PHONE.replace(/[^\d]/g,'')+'?text='+encodeURIComponent('نسيت كلمة السر في تطبيق سريع. رقمي المسجل: '+(authPhone||''))} target="_blank" rel="noopener noreferrer">كلّم الإدارة على واتساب</a><a className="s2-btn ghost" href={'tel:'+SARI3_SUPPORT_PHONE.replace(/[^+\d]/g,'')}>اتصل بالإدارة</a></div>}<button className="s2-btn ghost" onClick={()=>setModal('login')}>رجوع لتسجيل الدخول</button></div></div>}
+ {modal==='product-options'&&optionProduct&&""")
+
+# forgot link in login sheet
+rep("<div className=\"saree-login-or\">", "{authMode==='login'&&<button type=\"button\" className=\"saree-login-forgot\" onClick={()=>setModal('forgot')}>نسيت كلمة السر؟</button>}\n <div className=\"saree-login-or\">")
+
+# merchant: hours + report ; admin: report
+rep("<details className=\"saree-merchant-sales\">", r"""<details className="saree-merchant-sales"><summary>مواعيد العمل</summary><div className="saree-hours"><div className="saree-hours-row"><button className={hoursDraft.auto?'saree-switch on':'saree-switch'} aria-pressed={hoursDraft.auto} aria-label="فتح وقفل تلقائي" onClick={()=>setHoursDraft(v=>({...v,auto:!v.auto}))}><i/></button><div><b>فتح وقفل تلقائي</b><small>المتجر يقفل لوحده برا المواعيد (بتوقيت القاهرة)</small></div></div><div className="saree-hours-times"><label>من<input type="time" value={hoursDraft.from} onChange={e=>setHoursDraft(v=>({...v,from:e.target.value}))}/></label><label>إلى<input type="time" value={hoursDraft.to} onChange={e=>setHoursDraft(v=>({...v,to:e.target.value}))}/></label></div><button className="s2-btn lime" onClick={()=>void saveHours(m0.id)}>حفظ المواعيد</button></div></details>
+  <SareeReport rows={orders.filter(o=>merchantIds.includes(o.storeId||''))} title="تقرير المبيعات" fileName="sari3-merchant-report" notify={notify}/>
+  <details className="saree-merchant-sales">""")
+rep("<section className=\"panel\"><h2>ملخص التشغيل</h2>", "<SareeReport admin rows={orders} title=\"تقارير الإدارة\" fileName=\"sari3-admin-report\" notify={notify}/><section className=\"panel\"><h2>ملخص التشغيل</h2>")
+
+# css
+c = rd('src/style.css')
+assert '/* stage2-329 */' not in c
+c += r"""
+/* stage2-329 */
+.saree-bell{position:relative}
+.saree-bell-dot{position:absolute;top:-3px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#D24A43;color:#fff;font-size:10.5px;font-style:normal;font-weight:900;display:grid;place-items:center;border:2px solid #fff}
+.s2-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.s2-head h2{margin:0;font-size:19px;font-weight:900;color:#141B0D}
+.saree-notif-sheet,.saree-rate-sheet,.saree-forgot-sheet{padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px)) !important;max-height:80dvh;overflow-y:auto;text-align:right}
+.saree-notif-sheet,.saree-rate-sheet,.saree-forgot-sheet{height:auto !important;min-height:0 !important;background:#fff;border-radius:28px 28px 0 0}
+.s2-head .saree-circle-btn{position:static !important;inset:auto !important;margin:0 !important;width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;flex:none;background:#F3F4F1;box-shadow:none;color:#141B0D}
+.s2-btn{display:block;width:100%;box-sizing:border-box;border:0;border-radius:999px;padding:14px;font:inherit;font-size:15px;font-weight:800;text-align:center;text-decoration:none;cursor:pointer}
+.s2-btn.lime{background:#6FCB00;color:#fff}
+.s2-btn.ghost{background:#fff;color:#141B0D;border:1.5px solid #E4E7DE}
+.dark .s2-btn.ghost{background:#1B2213;color:#F3F6EC;border-color:#2E3724}
+.dark .saree-notif-sheet,.dark .saree-rate-sheet,.dark .saree-forgot-sheet{background:#141B0D}
+.saree-notif{display:flex;align-items:flex-start;gap:12px;padding:12px 6px;border-bottom:1px solid #F0F2EC;border-radius:14px;background:#fff;position:relative}
+.saree-notif.fresh{background:#F1FAD3;padding-inline:10px;border-bottom-color:transparent;margin-bottom:4px}
+.saree-notif-ico{box-sizing:content-box;width:20px;height:20px;padding:9px;border-radius:12px;background:#F1FAD3;color:#4A8F00;display:grid;place-items:center;flex:none}
+.saree-notif.fresh .saree-notif-ico{background:#fff}
+.saree-notif-txt{flex:1;min-width:0}
+.saree-notif-dot{width:9px;height:9px;border-radius:50%;background:#6FCB00;flex:none;margin-top:6px}
+.saree-notif b{font-size:14px;font-weight:900;color:#141B0D}
+.saree-notif p{margin:4px 0;font-size:13px;color:#141B0D}
+.saree-notif small,.saree-notif-note{font-size:11px;color:#6D7466}
+.saree-notif-note{display:block;text-align:center;margin-top:8px}
+.saree-rate-stars{display:flex;justify-content:center;gap:6px;margin:6px 0 14px;direction:ltr}
+.saree-rate-stars button{border:0;background:none;font-size:38px;line-height:1;color:#E4E7E0;padding:2px 4px}
+.saree-rate-stars button.on{color:#F5B800}
+.saree-rate-comment{width:100%;border:1px solid #E4E7DE;border-radius:14px;padding:12px;font:inherit;font-size:14px;margin-bottom:12px;resize:none;box-sizing:border-box}
+.saree-order-reorder.rate{margin-top:8px;border-color:#6FCB00;color:#4A8F00}
+.saree-login-forgot{display:block;margin:10px auto 0;border:0;background:none;color:#4A8F00;font-size:13px;font-weight:800;padding:6px}
+.saree-forgot-sheet p{font-size:14px;line-height:1.7;color:#141B0D;margin:0 0 14px}
+.saree-forgot-actions{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.saree-forgot-actions .s2-btn,.saree-forgot-sheet>.s2-btn{display:block;text-align:center;text-decoration:none}
+.saree-hours{display:flex;flex-direction:column;gap:12px;padding-top:10px}
+.saree-hours-row{display:flex;align-items:center;gap:12px}
+.saree-hours-row b{display:block;font-size:13.5px;font-weight:900;color:#141B0D}
+.saree-hours-row small{font-size:11px;color:#6D7466}
+.saree-hours-times{display:flex;gap:10px}
+.saree-hours-times label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#6D7466}
+.saree-hours-times input{border:1px solid #E4E7DE;border-radius:12px;padding:10px;font:inherit;font-size:15px;color:#141B0D;background:#fff}
+.saree-report{background:#fff;border:1px solid #E9EDE4;border-radius:20px;padding:14px;margin:10px 0;display:flex;flex-direction:column;gap:12px;text-align:right}
+.saree-report-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.saree-report-head h2{margin:0;font-size:16px;font-weight:900;color:#141B0D}
+.saree-report-chips{display:flex;gap:6px}
+.saree-report-chips button{border:0;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;background:#F3F4F1;color:#6D7466}
+.saree-report-chips button.on{background:#6FCB00;color:#fff}
+.saree-report-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.saree-report-kpis div{background:#F7F8F4;border-radius:14px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:3px}
+.saree-report-kpis b{font-size:15px;font-weight:900;color:#141B0D}
+.saree-report-kpis b.lime{color:#57A300}
+.saree-report-kpis small{font-size:10.5px;color:#6D7466}
+.saree-report-bars{display:flex;align-items:flex-end;gap:3px;height:110px;padding:6px 2px 0;border-bottom:1px solid #E9EDE4}
+.saree-report-bars .bar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.saree-report-bars .bar i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:#6FCB00}
+.saree-report-bars .bar small{font-size:9px;color:#6D7466;white-space:nowrap}
+.saree-report-list h3{margin:0 0 6px;font-size:13px;font-weight:900;color:#141B0D}
+.saree-report-list div{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #F0F2EC;font-size:13px;color:#141B0D}
+.saree-report-list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saree-report-list small{color:#6D7466;font-size:11px}
+.saree-report-list b{font-weight:900;color:#57A300;font-size:12.5px}
+.saree-report-empty{margin:0;text-align:center;font-size:13px;color:#6D7466}
+.saree-report-export{border:1.5px solid #6FCB00;background:#fff;color:#4A8F00;border-radius:999px;padding:12px;font:inherit;font-size:14px;font-weight:800}
+.saree-report-export:disabled{opacity:.5}
+.saree-report-csv{width:100%;height:120px;border:1px solid #E4E7DE;border-radius:12px;padding:8px;font-size:11px;direction:ltr;box-sizing:border-box}
+.saree-report-note{font-size:10.5px;color:#6D7466;line-height:1.6}
+.dark .saree-notif-ico,.dark .saree-notif.fresh .saree-notif-ico{background:#26301A;color:#9BDD3A}
+.dark .saree-notif{background:transparent;border-bottom-color:#2E3724}
+.dark .s2-head .saree-circle-btn{background:#26301A;color:#F3F6EC}
+.dark .saree-report,.dark .saree-rate-comment,.dark .saree-hours-times input,.dark .saree-report-export{background:#1B2213;border-color:#2E3724;color:#F3F6EC}
+.dark .saree-report-head h2,.dark .saree-report-kpis b,.dark .saree-report-list h3,.dark .saree-report-list div,.dark .s2-head h2,.dark .saree-notif b,.dark .saree-notif p,.dark .saree-hours-row b,.dark .saree-forgot-sheet p{color:#F3F6EC}
+.dark .saree-report-kpis div,.dark .saree-report-chips button{background:#26301A}
+.dark .saree-notif.fresh{background:#26301A}
+.dark .saree-bell-dot{border-color:#141B0D}
+"""
+wr('src/style.css', c)
+wr('src/App.tsx', s)
+print('patch-stage2-329 applied ok')
