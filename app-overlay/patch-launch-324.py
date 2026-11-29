@@ -30,7 +30,7 @@ rep("[products,setProducts]=useState<Product[]>(backendReady?[]:SAREE_DEMO_PRODU
 # 4. clear/save cache only after auth is known (otherwise first render wipes the cache)
 rep("useEffect(()=>{if(backendReady&&!signedInPhone){setStores([]);setProducts([])}},[signedInPhone]);",
     """useEffect(()=>{if(backendReady&&authChecked&&!signedInPhone){setStores([]);setProducts([])}},[signedInPhone,authChecked]);
- useEffect(()=>{const a=window.setTimeout(()=>setSplashMin(true),900),b=window.setTimeout(()=>setSplashCacheWait(true),2500),c=window.setTimeout(()=>setSplashMax(true),9000);return()=>{window.clearTimeout(a);window.clearTimeout(b);window.clearTimeout(c)}},[]);
+ useEffect(()=>{const a=window.setTimeout(()=>setSplashMin(true),3000),b=window.setTimeout(()=>setSplashCacheWait(true),2500),c=window.setTimeout(()=>setSplashMax(true),9000);return()=>{window.clearTimeout(a);window.clearTimeout(b);window.clearTimeout(c)}},[]);
  const launchDataReady=!backendReady||(authChecked&&(!signedInPhone||((catalogDone||(stores.length>0&&splashCacheWait))&&sectionsDone&&topDone)));
  useEffect(()=>{if(!splashDone&&splashMin&&(launchDataReady||splashMax))setSplashDone(true)},[splashDone,splashMin,launchDataReady,splashMax]);""")
 rep("useEffect(()=>{if(backendReady){save('stores',stores);save('products',products)}},[stores,products]);",
@@ -62,4 +62,17 @@ rep(".then(({data,error}:any)=>{if(live&&!error&&data&&data.length)setHomeSectio
 rep(" <header>{tabHistory.length||selectedStore||", " {!splashDone&&<SareeSplash/>}\n <header>{tabHistory.length||selectedStore||")
 rep("{catalogLoading&&<div className=\"saree-catalog-skeleton\"", "{catalogLoading&&!stores.length&&<div className=\"saree-catalog-skeleton\"")
 wr('src/App.tsx', s)
+
+# 9. (325) splash plays the full animation (about 4 seconds) and stays until data is ready
+c = rd('src/style.css')
+assert '/* launch-325 */' not in c
+c += """
+/* launch-325 */
+.saree-splash{animation:none}
+.sp3-ring{animation:sp3-ring 1.2s cubic-bezier(.2,.8,.2,1) both}
+.sp3-art{animation:sp3-ride 1.65s cubic-bezier(.16,.9,.3,1) .2s both}
+.sp3-word{animation:sp3-word .85s cubic-bezier(.2,.8,.2,1) 1.05s both}
+.saree-splash-tag{animation:sp3-word .75s ease 1.65s both}
+"""
+wr('src/style.css', c)
 print('patch-launch-324 applied ok')
