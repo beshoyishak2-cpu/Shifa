@@ -140,7 +140,7 @@ jobs:
           rm -f capacitor.config.ts capacitor.config.js capacitor.config.mjs
           cat > capacitor.config.json <<'EOF'
           {
-            "appId": "com.shifa.mallawi",
+            "appId": "com.sari3.app",
             "appName": "سريع",
             "webDir": "dist",
             "bundledWebRuntime": false
