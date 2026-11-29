@@ -214,10 +214,31 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             B64="$(printf '%s%s%s%s' "$KEYSTORE_B64" "$KEYSTORE_B64_2" "$KEYSTORE_B64_3" "$KEYSTORE_B64_4" | tr -d '[:space:]"')"
+            SP="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '[:space:]"')"
+            KP="$(printf '%s' "$KEY_PASSWORD" | tr -d '[:space:]"')"
+            KA="$(printf '%s' "$KEY_ALIAS" | tr -d '[:space:]"')"
             echo "keystore text length: ${#B64}"
             echo "characters outside base64: $(printf '%s' "$B64" | tr -d 'A-Za-z0-9+/=' | wc -c)"
+            echo "store password length: ${#SP} (raw ${#KEYSTORE_PASSWORD}), key password length: ${#KP} (raw ${#KEY_PASSWORD}), alias length: ${#KA}"
             printf '%s' "$B64" | base64 --decode > "$RUNNER_TEMP/saree3-release.keystore"
-            keytool -list -keystore "$RUNNER_TEMP/saree3-release.keystore" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | head -3
+            if ! keytool -list -keystore "$RUNNER_TEMP/saree3-release.keystore" -storepass "$SP" -alias "$KA" > "$RUNNER_TEMP/kt.txt" 2>&1; then
+              echo "keytool could not open the keystore with ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS:"
+              cat "$RUNNER_TEMP/kt.txt"
+              exit 1
+            fi
+            head -3 "$RUNNER_TEMP/kt.txt"
+            rm -f "$RUNNER_TEMP/kt-check.p12"
+            if ! keytool -importkeystore -srckeystore "$RUNNER_TEMP/saree3-release.keystore" -srcstorepass "$SP" -srcalias "$KA" -srckeypass "$KP" -destkeystore "$RUNNER_TEMP/kt-check.p12" -deststoretype PKCS12 -deststorepass checkcheck -destkeypass checkcheck > "$RUNNER_TEMP/kt2.txt" 2>&1; then
+              echo "keytool could not read the private key with ANDROID_KEY_PASSWORD:"
+              cat "$RUNNER_TEMP/kt2.txt"
+              exit 1
+            fi
+            rm -f "$RUNNER_TEMP/kt-check.p12"
+            echo "::add-mask::$SP"
+            echo "::add-mask::$KP"
+            echo "SIGN_STORE_PASSWORD=$SP" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_PASSWORD=$KP" >> "$GITHUB_ENV"
+            echo "SIGN_KEY_ALIAS=$KA" >> "$GITHUB_ENV"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -225,17 +246,13 @@ jobs:
           fi
       - name: Build signed Android release APK
         if: steps.signing.outputs.ready == 'true'
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           ./gradlew assembleRelease bundleRelease \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/saree3-release.keystore" \
-            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+            -Pandroid.injected.signing.store.password="$SIGN_STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$SIGN_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$SIGN_KEY_PASSWORD"
       - name: Upload signed Android release APK
         if: steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
