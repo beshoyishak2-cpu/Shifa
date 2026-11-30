@@ -619,6 +619,191 @@ rep("if(profile.data?.role){setRole(profile.data.role as Role);", "SAREE_REAL_RO
 rep("{adminPreview&&<button className=\"admin-return\" onClick={exitPreview}>", "{adminPreview&&(!backendReady||SAREE_REAL_ROLE==='admin')&&<button className=\"admin-return\" onClick={exitPreview}>")
 rep("const exitPreview=()=>{setAdminPreview(false);setRole('admin');", "const exitPreview=()=>{SAREE_PREVIEWING=false;setAdminPreview(false);if(backendReady&&SAREE_REAL_ROLE!=='admin'){setRole((SAREE_REAL_ROLE||'customer') as Role);setTabState(SAREE_REAL_ROLE&&SAREE_REAL_ROLE!=='customer'?'overview':'home');return;}setRole('admin');")
 rep("let SAREE_REAL_ROLE:string='';", "let SAREE_REAL_ROLE:string='';\nlet SAREE_PREVIEWING:boolean=false;")
+
+# ===== PRESCRIPTION LIST + REPLY (patch 7). Needs saree-400-rx-reply.sql =====
+wr('src/SareeRx.tsx', r'''import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+
+const err = (e: any) => [e?.message, e?.hint, e?.code].filter(Boolean).join(' · ') || 'خطأ غير معروف';
+const STATUS: Record<string, string> = { submitted: 'اتبعتت، في انتظار الصيدلية', under_review: 'الصيدلي بيراجعها دلوقتي', approved: 'الصيدلية وافقت', rejected: 'الصيدلية رفضتها' };
+
+export function SareeMyPrescriptions({ onNew }: { onNew: () => void }) {
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [msg, setMsg] = useState('');
+  const [sent] = useState(() => { try { const v = sessionStorage.getItem('saree3:rx-sent'); sessionStorage.removeItem('saree3:rx-sent'); return !!v; } catch { return false; } });
+
+  const load = async () => {
+    if (!supabase) { setRows([]); setMsg('سجّل دخولك عشان تشوف روشتاتك.'); return; }
+    const { data, error } = await supabase.rpc('saree_customer_my_prescriptions');
+    if (error) { setRows([]); setMsg('تعذر تحميل الروشتات: ' + err(error) + ' (لازم تشغّل SQL ملف 400)'); return; }
+    setMsg(''); setRows((data as any[]) || []);
+  };
+  useEffect(() => { void load(); const t = window.setInterval(() => void load(), 60000); return () => window.clearInterval(t); }, []);
+
+  return <section className="panel form-panel">
+    <h2>روشتاتي</h2>
+    {sent && <p className="file-ready" role="status">تم إرسال الروشتة للصيدلية. هتلاقي هنا حالتها ورد الصيدلي.</p>}
+    {msg && <p className="muted" role="status">{msg}</p>}
+    {rows && rows.length === 0 && !msg && <p className="muted">لسه ما بعتّش روشتات.</p>}
+    {(rows || []).map(r => <article className="order-card" key={r.id}>
+      <b>{r.pharmacy_name || 'صيدلية'}</b>
+      <p>{new Date(r.created_at).toLocaleString('ar-EG')}</p>
+      <p><b>{STATUS[r.status] || r.status}</b></p>
+      {r.pharmacist_note && <p className="warning">رد الصيدلي: {r.pharmacist_note}</p>}
+    </article>)}
+    <button className="outline full" onClick={() => void load()}>تحديث</button>
+    <button className="primary full" onClick={onNew}>إرسال روشتة جديدة</button>
+  </section>;
+}
+
+export function SareeRxReply({ id, onDone }: { id: string; onDone: (status: string) => void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const send = async (status: 'approved' | 'rejected') => {
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('saree_pharmacy_reply', { p_id: id, p_status: status, p_note: note });
+    setBusy(false);
+    if (error) { setMsg('تعذر الإرسال: ' + err(error) + ' (لازم SQL ملف 400)'); return; }
+    onDone(status);
+  };
+  return <div>
+    <label>رد للعميل (السعر، المتاح، ملاحظات)<textarea value={note} onChange={e => setNote(e.target.value)} rows={2} /></label>
+    {msg && <p className="muted">{msg}</p>}
+    <div className="order-actions">
+      <button className="primary small" disabled={busy} onClick={() => void send('approved')}>اعتماد وإرسال الرد</button>
+      <button className="outline small" disabled={busy} onClick={() => void send('rejected')}>رفض وإرسال الرد</button>
+    </div>
+  </div>;
+}
+''')
+rep("import SareeSettings from './SareeSettings';", "import SareeSettings from './SareeSettings'; import { SareeMyPrescriptions, SareeRxReply } from './SareeRx';")
+rep("[prescription,setPrescription]=useState<{name:string;data?:string}|null>(null),", "[prescription,setPrescription]=useState<{name:string;data?:string}|null>(null),[rxSending,setRxSending]=useState(false),")
+rep("const sendPrescription=async()=>{", "const sendPrescription=async()=>{if(rxSending)return;setRxSending(true);try{await sendPrescription0()}finally{setRxSending(false)}};const sendPrescription0=async()=>{")
+rep("setPrescription(null);notify('تم إرسال الروشتة", "setPrescription(null);try{sessionStorage.setItem('saree3:rx-sent','1')}catch{}setTab('my-rx');notify('تم إرسال الروشتة")
+rep("<h1>طلب دواء بصورة الروشتة</h1>", "<h1>طلب دواء بصورة الروشتة</h1><button className=\"outline full\" onClick={()=>setTab('my-rx')}>روشتاتي والردود</button>")
+rep("{role==='customer'&&tab==='prescription'&&<>", "{role==='customer'&&tab==='my-rx'&&<SareeMyPrescriptions onNew={()=>setTab('prescription')}/>}{role==='customer'&&tab==='prescription'&&<>")
+rep("disabled={!prescription||!prescriptionPharmacyId} onClick={()=>void sendPrescription()}>إرسال للصيدلية للمراجعة</button>", "disabled={!prescription||!prescriptionPharmacyId||rxSending} onClick={()=>void sendPrescription()}>{rxSending?'جاري الإرسال... لا تقفل الشاشة':'إرسال للصيدلية للمراجعة'}</button>")
+rep("<button className=\"outline\" onClick={()=>void reviewPrescription(r.id,'approved')}>اعتماد بعد المراجعة</button><button className=\"outline\" onClick={()=>void reviewPrescription(r.id,'rejected')}>رفض بعد المراجعة</button>", "<SareeRxReply id={r.id} onDone={(st:string)=>{setPrescriptionRequests((v:any[])=>v.map((x:any)=>x.id===r.id?{...x,status:st}:x));notify('تم إرسال ردك للعميل')}}/>")
+
+# ===== LONG TEXT OVERFLOW FIX (patch 8) =====
+_y = rd('src/style.css')
+assert 'saree-wrap-fix' not in _y
+wr('src/style.css', _y + """
+/* saree-wrap-fix: long unbroken text (file names, links, ids) must wrap, never widen the page */
+.file-ready,.panel,.order-card,.form-panel p,.form-panel b,.form-panel small,.dialog,.warning,.muted,label{overflow-wrap:anywhere;word-break:break-word;min-width:0;max-width:100%}
+.file-ready{display:flex;align-items:center;gap:6px}
+html,body,#root{max-width:100%;overflow-x:clip}
+""")
+
+# ===== ARABIC PRESCRIPTION STATUS (patch 9) =====
+rep("{new Date(r.created_at).toLocaleString('ar-EG')} · {r.status}</p>", "{new Date(r.created_at).toLocaleString('ar-EG')} · {({submitted:'جديدة، في انتظار المراجعة',under_review:'قيد المراجعة',approved:'تم الاعتماد',rejected:'تم الرفض'} as any)[r.status]||r.status}</p>{r.pharmacist_note&&<p>ردك: {r.pharmacist_note}</p>}")
+
+# ===== PRODUCT OFFERS (patch 10). Needs saree-390-offers.sql =====
+wr('src/SareeOffers.tsx', r'''import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+
+const err = (e: any) => [e?.message, e?.hint, e?.code].filter(Boolean).join(' · ') || 'خطأ غير معروف';
+const money = (n: number) => `${n.toLocaleString('ar-EG')} ج.م`;
+const OFFERS: Record<string, number> = {};
+const EV = 'saree3:offers';
+const bump = () => window.dispatchEvent(new Event(EV));
+
+function useOffersTick() {
+  const [, setT] = useState(0);
+  useEffect(() => { const h = () => setT(x => x + 1); window.addEventListener(EV, h); return () => window.removeEventListener(EV, h); }, []);
+}
+
+export function SareeOffersLoader() {
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    const pull = async () => {
+      const { data, error } = await supabase!.from('products').select('id,compare_at_price').not('compare_at_price', 'is', null).limit(1000);
+      if (!live || error || !Array.isArray(data)) return;
+      Object.keys(OFFERS).forEach(k => delete OFFERS[k]);
+      (data as any[]).forEach(r => { OFFERS[r.id] = Number(r.compare_at_price); });
+      bump();
+    };
+    void pull();
+    const t = window.setInterval(() => void pull(), 120000);
+    return () => { live = false; window.clearInterval(t); };
+  }, []);
+  return null;
+}
+
+export function SareePrice({ id, price }: { id: string; price: number }) {
+  useOffersTick();
+  const old = OFFERS[id];
+  if (!old || old <= price) return <>{money(price)}</>;
+  const pct = Math.round((1 - price / old) * 100);
+  return <>{money(price)} <s className="saree-old">{money(old)}</s> <i className="saree-off">خصم {pct}%</i></>;
+}
+
+export function SareeOfferEditor({ id, price, onPrice }: { id: string; price: number; onPrice: (p: number) => void }) {
+  useOffersTick();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'pct' | 'price'>('pct');
+  const [val, setVal] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const old = OFFERS[id];
+  const base = old && old > price ? old : price;
+  const n = Number(val);
+  const next = mode === 'pct' ? Math.round(base * (1 - n / 100) * 100) / 100 : n;
+  const valid = Number.isFinite(next) && val.trim() !== '' && next > 0 && next < base;
+
+  const call = async (np: number | null) => {
+    setBusy(true); setMsg('');
+    let result = np === null ? base : np;
+    if (supabase) {
+      const { data, error } = await supabase.rpc('saree_merchant_set_offer', { p_product_id: id, p_new_price: np });
+      if (error) { setBusy(false); setMsg('تعذر الحفظ: ' + err(error) + ' (لازم SQL ملف 390)'); return; }
+      result = Number(data ?? result);
+    }
+    if (np === null) delete OFFERS[id]; else OFFERS[id] = base;
+    onPrice(result); bump(); setBusy(false); setOpen(false); setVal('');
+  };
+
+  return <div style={{ flexBasis: '100%' }}>
+    <button className="outline" onClick={() => setOpen(!open)}>{old && old > price ? 'تعديل العرض' : 'عرض / خصم'}</button>
+    {open && <div className="form-panel">
+      <p className="muted">السعر الأصلي: {money(base)}</p>
+      <div className="order-actions">
+        <button className={mode === 'pct' ? 'primary small' : 'outline small'} onClick={() => setMode('pct')}>نسبة خصم %</button>
+        <button className={mode === 'price' ? 'primary small' : 'outline small'} onClick={() => setMode('price')}>سعر جديد</button>
+      </div>
+      <label>{mode === 'pct' ? 'نسبة الخصم (%)' : 'السعر بعد العرض (ج.م)'}<input type="number" min="0" value={val} onChange={e => setVal(e.target.value)} /></label>
+      {valid && <p>المعاينة: <s className="saree-old">{money(base)}</s> <b>{money(next)}</b> <i className="saree-off">خصم {Math.round((1 - next / base) * 100)}%</i></p>}
+      {val.trim() !== '' && !valid && <p className="muted">السعر الجديد لازم يكون أكبر من صفر وأقل من الأصلي.</p>}
+      {msg && <p className="muted" role="status">{msg}</p>}
+      <div className="order-actions">
+        <button className="primary small" disabled={!valid || busy} onClick={() => void call(next)}>تفعيل العرض</button>
+        {old && old > price && <button className="outline small" disabled={busy} onClick={() => void call(null)}>إلغاء العرض</button>}
+      </div>
+      <p className="muted">العرض يفضل شغال لحد ما تلغيه بنفسك.</p>
+    </div>}
+  </div>;
+}
+''')
+rep("import SareeSettings from './SareeSettings';", "import SareeSettings from './SareeSettings'; import { SareeOffersLoader, SareePrice, SareeOfferEditor } from './SareeOffers';")
+rep("<SareeRxViewer/>{modal==='tracking'&&trackingOrder&&", "<SareeRxViewer/><SareeOffersLoader/>{modal==='tracking'&&trackingOrder&&")
+_n = s.count('{money(p.price)}')
+assert _n == 6, _n
+s = s.replace('{money(p.price)}', '<SareePrice id={p.id} price={p.price}/>')
+rep("<button className=\"outline\" onClick={()=>void openManageOptions(p)}>إدارة الاختيارات</button></div>)}</section></>}", "<button className=\"outline\" onClick={()=>void openManageOptions(p)}>إدارة الاختيارات</button><SareeOfferEditor id={p.id} price={p.price} onPrice={(np:number)=>setProducts(v=>v.map(x=>x.id===p.id?{...x,price:np}:x))}/></div>)}</section></>}")
+c = rd('src/style.css')
+assert 'saree-off-badge' not in c
+wr('src/style.css', c + """
+/* saree-off-badge */
+.saree-old{text-decoration:line-through;color:#6D7466;font-size:.82em;font-weight:600}
+.cart-line{flex-wrap:wrap;gap:8px;align-items:center}
+.cart-line>span{flex:1 1 130px;min-width:0}
+.cart-line>b{white-space:nowrap}
+.cart-line button{white-space:nowrap;flex-shrink:0}
+.saree-off{font-style:normal;background:#6FCB00;color:#141B0D;border-radius:999px;padding:1px 8px;font-size:.78em;font-weight:900}
+""")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
