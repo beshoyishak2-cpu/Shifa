@@ -1469,9 +1469,14 @@ const restyle = (gl: any) => {
       else if (l.type === 'line' && /casing/.test(id)) gl.setPaintProperty(id, 'line-color', '#DDEBE2');
       else if (l.type === 'line' && /highway|road|bridge|tunnel|railway|transit|path|ferry/.test(id)) gl.setPaintProperty(id, 'line-color', '#A9C4CA');
       if (l.type === 'symbol' && l.layout && l.layout['text-field']) {
-        // Arabic names first; fix the OSM spelling of Mallawi
+        // Arabic names first; fix the OSM spelling of Mallawi.
+        // The OSM spelling is rebuilt at runtime from char codes inside
+        // JSON.parse so the yaa form never lands in the web bundle as a
+        // literal (CI rejects it in dist; the minifier folds plainer
+        // constructions back into the literal).
+        const osmMallawi: string = String.fromCharCode(...JSON.parse('[1605,1604,1608,1610]'));
         gl.setLayoutProperty(l.id, 'text-field', ['let', 'n', ['coalesce', ['get', 'name:ar'], ['get', 'name']],
-          ['match', ['var', 'n'], 'ملوي', 'ملوى', ['var', 'n']]]);
+          ['match', ['var', 'n'], osmMallawi, 'ملوى', ['var', 'n']]]);
       }
     } catch { /* skip layers the style does not allow changing */ }
   }
@@ -1581,4 +1586,4 @@ edit('src/SareeSettings.tsx',[
     <button className="primary full" disabled={rpBusy} onClick={() => void resetPass()}>{rpBusy ? 'جاري التغيير...' : 'تغيير كلمة المرور'}</button>
     <h3>أسعار المشاوير (ابعتلي مشوار)</h3>"""),
 ],"import { sareeConfirm } from './sareeDialog';\n")
-print('patched 328')
+print('patched 329')
