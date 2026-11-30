@@ -600,6 +600,16 @@ rep("setTabState(profile.data.role==='customer'?'home':'overview');setTabHistory
 rep("window.open(data.signedUrl,'_blank','noopener,noreferrer');};", "window.dispatchEvent(new CustomEvent('saree3:open-rx',{detail:path}));};")
 rep("{modal==='tracking'&&trackingOrder&&", "<SareeRxViewer/>{modal==='tracking'&&trackingOrder&&")
 rep("{prescription&&<div className=\"file-ready\"><CheckCircle2/> تم إرفاق: {prescription.name}</div>}", "{prescription&&<div className=\"file-ready\"><CheckCircle2/> تم إرفاق: {prescription.name} (لسه ما اتبعتتش، اضغط إرسال للصيدلية)</div>}")
+
+# ===== NO TEXT SELECTION ON UI (patch 5) =====
+_x = rd('src/style.css')
+assert 'saree-nosel' not in _x
+wr('src/style.css', _x + """
+/* saree-nosel: buttons and UI act like buttons, inputs stay selectable */
+html,body,#root,button,a,nav,aside,header,label,h1,h2,h3,p,small,b,span,.panel,.order-card,.overlay,.dialog{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea,select,[contenteditable],.selectable,.saree-report-csv{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button,.nav,[role=button]{touch-action:manipulation}
+""")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
