@@ -42,9 +42,26 @@ firebase = {
 }
 Path("android/app/google-services.json").write_text(json.dumps(firebase, indent=2))
 print("Wrote android/app/google-services.json and the notification permission.")
+# Keep the build package equal to the Firebase package (com.sari3.app). Safe to run when it already matches.
+import re
+TARGET = "com.sari3.app"
 try:
-    app_id = json.loads(Path("capacitor.config.json").read_text(encoding="utf-8")).get("appId")
-    if app_id != "com.sari3.app":
-        print("WARNING: appId is", app_id, "but Firebase is registered for com.sari3.app. Push will not work until they match.")
+    cfg_path = Path("capacitor.config.json")
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    if cfg.get("appId") != TARGET:
+        print("appId was", cfg.get("appId"), "-> setting", TARGET)
+        cfg["appId"] = TARGET
+        cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    for gradle in (Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")):
+        if gradle.exists():
+            g = gradle.read_text(encoding="utf-8")
+            g2, n = re.subn(r'applicationId(\s*=\s*|\s+)"[^"]+"', lambda m: 'applicationId' + m.group(1) + '"' + TARGET + '"', g, count=1)
+            if n and g2 != g:
+                gradle.write_text(g2, encoding="utf-8")
+                print("Set applicationId to", TARGET, "in", gradle)
+            elif not n:
+                raise SystemExit("Could not find applicationId in " + str(gradle))
+except SystemExit:
+    raise
 except Exception as exc:
-    print("Could not read capacitor.config.json:", exc)
+    print("Could not align the package name:", exc)
