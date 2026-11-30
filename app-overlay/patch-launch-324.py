@@ -467,6 +467,89 @@ rep("const SARI3_SUPPORT_PHONE:string='+201555521413';", "let SARI3_SUPPORT_PHON
 rep("useEffect(()=>{const t=window.setInterval(()=>setClock(v=>v+1),60000);return()=>window.clearInterval(t)},[]);", "useEffect(()=>{const t=window.setInterval(()=>setClock(v=>v+1),60000);return()=>window.clearInterval(t)},[]);\n useEffect(()=>{if(!backendReady||!supabase)return;void supabase.from('saree_app_config').select('value').eq('key','support_phone').maybeSingle().then(({data})=>{const v=String((data as any)?.value??'').trim();if(/^\\+?\\d{8,15}$/.test(v)&&v!==SARI3_SUPPORT_PHONE){SARI3_SUPPORT_PHONE=v;setClock(x=>x+1)}})},[signedInPhone]);")
 s = re.sub(r"\{role==='admin'&&tab==='settings'&&<section className=\"panel\"><h2>إعدادات التشغيل</h2>.*?</section>\}", lambda m: "{role==='admin'&&tab==='settings'&&<SareeSettings/>}", s, count=1, flags=re.S)
 assert "<SareeSettings/>" in s
+
+# ===== CAPTAIN ACCOUNT (patch 3). Needs saree-370-captain.sql =====
+wr('src/SareeCaptain.tsx', r'''import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+
+const err = (e: any) => [e?.message, e?.hint, e?.code].filter(Boolean).join(' · ') || 'خطأ غير معروف';
+const STATUS: Record<string, string> = { none: 'لم تُرسل بياناتك بعد', pending: 'قيد المراجعة', approved: 'موثّق ومعتمد', rejected: 'مرفوض، حدّث بياناتك' };
+const VEHICLES = ['موتوسيكل', 'عجلة', 'توك توك', 'سيارة'];
+
+export function SareeCaptainProfile() {
+  const [msg, setMsg] = useState('');
+  const [needSql, setNeedSql] = useState(false);
+  const [info, setInfo] = useState({ name: '', phone: '', verified: false, status: 'none' });
+  const [f, setF] = useState({ vehicle: 'موتوسيكل', plate: '', nid: '', lic: '' });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    void (async () => {
+      const { data, error } = await supabase.rpc('saree_courier_my_profile');
+      if (error) { setNeedSql(true); return; }
+      const r: any = Array.isArray(data) ? data[0] : data;
+      if (!r) return;
+      setInfo({ name: r.full_name || '', phone: r.phone || '', verified: !!r.is_verified, status: r.is_verified ? 'approved' : (r.review_status || 'none') });
+      setF({ vehicle: r.vehicle_type || 'موتوسيكل', plate: r.vehicle_plate || '', nid: r.national_id || '', lic: r.license_no || '' });
+    })();
+  }, []);
+
+  const save = async () => {
+    if (!f.nid.trim() || !f.lic.trim()) { setMsg('اكتب رقم البطاقة ورقم الرخصة'); return; }
+    if (!supabase) { setMsg('ده عرض تجريبي، الحفظ بيشتغل بعد تسجيل الدخول بحساب مندوب.'); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc('saree_courier_save_profile', { p_vehicle_type: f.vehicle, p_vehicle_plate: f.plate, p_national_id: f.nid, p_license_no: f.lic });
+    setBusy(false);
+    if (error) { setMsg('تعذر الحفظ: ' + err(error)); return; }
+    setInfo(i => ({ ...i, status: i.verified ? 'approved' : 'pending' }));
+    setMsg('تم إرسال بياناتك. الإدارة هتراجعها وتفعّل حسابك.');
+  };
+
+  return <section className="panel form-panel">
+    <h2>حساب الكابتن</h2>
+    <div className="order-actions"><b>{info.name || 'الكابتن'}</b><small dir="ltr">{info.phone}</small></div>
+    <p className="muted" role="status">حالة التوثيق: <b>{STATUS[info.status] || info.status}</b></p>
+    {msg && <p className="muted" role="status">{msg}</p>}
+    {needSql && <p className="muted">الخدمة لسه مش جاهزة، بلّغ الإدارة (محتاجة تحديث قاعدة البيانات).</p>}
+    <label>نوع المركبة<select value={f.vehicle} onChange={e => setF({ ...f, vehicle: e.target.value })}>{VEHICLES.map(v => <option key={v}>{v}</option>)}</select></label>
+    <label>رقم اللوحة (لو موجود)<input value={f.plate} onChange={e => setF({ ...f, plate: e.target.value })} /></label>
+    <label>رقم البطاقة<input value={f.nid} inputMode="numeric" dir="ltr" onChange={e => setF({ ...f, nid: e.target.value })} /></label>
+    <label>رقم رخصة القيادة<input value={f.lic} dir="ltr" onChange={e => setF({ ...f, lic: e.target.value })} /></label>
+    <button className="primary full" disabled={busy} onClick={() => void save()}>{info.status === 'none' ? 'إرسال للمراجعة' : 'تحديث البيانات'}</button>
+    <p className="muted">بياناتك بتظهر للإدارة بس، وبتتراجع قبل ما تقدر تستلم طلبات.</p>
+  </section>;
+}
+
+export function SareeCourierReview() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!supabase) return;
+    void (async () => {
+      const { data, error } = await supabase.rpc('saree_admin_courier_details');
+      if (error) { setMsg('تفاصيل المناديب محتاجة SQL ملف 370: ' + err(error)); return; }
+      setRows((data as any[]) || []);
+    })();
+  }, []);
+  return <section className="panel">
+    <h2>بيانات المناديب للمراجعة</h2>
+    {msg && <p className="muted">{msg}</p>}
+    {!msg && rows.length === 0 && <p className="muted">لا توجد بيانات مناديب بعد.</p>}
+    {rows.map(r => <article className="order-card" key={r.user_id}>
+      <b>{r.full_name || 'بدون اسم'}</b>
+      <p dir="ltr">{r.phone || ''}</p>
+      <p>المركبة: {r.vehicle_type || '-'} {r.vehicle_plate || ''}</p>
+      <p>البطاقة: <span dir="ltr">{r.national_id || '-'}</span> · الرخصة: <span dir="ltr">{r.license_no || '-'}</span></p>
+      <small>{r.is_verified ? 'معتمد' : (STATUS[r.review_status] || r.review_status)}</small>
+    </article>)}
+    <p className="muted">الاعتماد من زرار "اعتماد المندوب" في قائمة الحسابات فوق.</p>
+  </section>;
+}
+''')
+rep("import SareeSettings from './SareeSettings';", "import SareeSettings from './SareeSettings'; import { SareeCaptainProfile, SareeCourierReview } from './SareeCaptain';")
+rep("{role==='driver'&&tab==='profile'&&<section className=\"panel\"><h2>حساب الكابتن</h2><p>بيانات تجريبية. يلزم التحقق من الهوية ورخصة القيادة والمركبة قبل التفعيل.</p></section>}", "{role==='driver'&&tab==='profile'&&<SareeCaptainProfile/>}")
+rep("'اعتماد المندوب بعد مراجعة الهوية والرخصة'}</button>}</article>)}</section></>}", "'اعتماد المندوب بعد مراجعة الهوية والرخصة'}</button>}</article>)}</section><SareeCourierReview/></>}")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
