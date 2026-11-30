@@ -1320,3 +1320,47 @@ c += r"""
 wr('src/style.css', c)
 wr('src/App.tsx', s)
 print('patch-stage2-329 applied ok')
+# patch-upload-layout-325: partner form overflow + faster document upload. Run from the repo root.
+p='src/SareeOperationsPanel.tsx'
+s=open(p,encoding='utf-8').read()
+def rep(old,new):
+    global s
+    assert s.count(old)==1, old[:60]
+    s=s.replace(old,new)
+rep("1600 / Math.max(bitmap.width, bitmap.height)","1280 / Math.max(bitmap.width, bitmap.height)")
+rep("canvas.toBlob(resolve, 'image/jpeg', .78)","canvas.toBlob(resolve, 'image/jpeg', .72)")
+rep("body: { padding: '14px 14px 40px', display: 'grid', gap: 13, alignContent: 'start' },","body: { padding: '14px 14px 40px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 13, alignContent: 'start', minWidth: 0, boxSizing: 'border-box' },")
+rep("card: { border: '1px solid #EDEFE8', borderRadius: 16, padding: 14, display: 'grid', gap: 9,","card: { minWidth: 0, maxWidth: '100%', boxSizing: 'border-box', border: '1px solid #EDEFE8', borderRadius: 16, padding: 14, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 9,")
+rep("""    for (const file of Array.from(docs || [])) paths.push(await upload('partner-documents', uid, file));
+""","""    const files = Array.from(docs || []);
+    if (files.some(f => f.size > 15 * 1024 * 1024)) throw new Error('أحد الملفات أكبر من 15 ميجا. صغّره أو صوّره تاني.');
+    say('جاري رفع المستندات (' + files.length + ')... استنى لحد ما تظهر رسالة التأكيد.');
+    paths.push(...await Promise.all(files.map(file => upload('partner-documents', uid, file))));
+""")
+rep("""    say('تم إرسال طلب الانضمام للإدارة للمراجعة.');
+  }
+  async function reviewApplication""","""    setDocs(null); const docsEl = document.getElementById('saree-partner-docs') as HTMLInputElement | null; if (docsEl) docsEl.value = '';
+    say('تم إرسال طلب الانضمام للإدارة للمراجعة.');
+  }
+  async function reviewApplication""")
+rep("""<label style={{ display: 'grid', gap: 4, fontSize: 12 }}>المستندات المطلوبة<input style={styles.input} type="file" multiple accept="image/*,.pdf" onChange={e => setDocs(e.target.files)} /></label>""","""<label style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4, fontSize: 12, minWidth: 0 }}>المستندات المطلوبة<input id="saree-partner-docs" style={{ ...styles.input, minWidth: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }} type="file" multiple accept="image/*,.pdf" onChange={e => setDocs(e.target.files)} />{docs && docs.length > 0 && <span style={styles.muted}>اتختار {docs.length} ملف</span>}</label>""")
+open(p,'w',encoding='utf-8').write(s)
+print('patched')
+s=open(p,encoding='utf-8').read()
+rep("panel: { width: '100%', maxWidth: '100%', boxSizing: 'border-box', height: '100dvh', overflow: 'auto',","panel: { width: '100%', maxWidth: '100%', boxSizing: 'border-box', height: '100dvh', overflow: 'auto', overflowX: 'hidden',")
+rep("{btn('إرسال طلب الانضمام', () => void run(submitPartner))}","""<style>{'@keyframes saree-spin{to{transform:rotate(360deg)}}'}</style><button style={{ ...styles.button, opacity: busy ? .7 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} disabled={busy} onClick={() => void run(submitPartner)}>{busy && <span aria-hidden style={{ width: 14, height: 14, border: '2px solid #F1FAD3', borderTopColor: '#fff', borderRadius: '50%', display: 'inline-block', animation: 'saree-spin .8s linear infinite' }} />}{busy ? 'جاري الإرسال...' : 'إرسال طلب الانضمام'}</button>""")
+open(p,'w',encoding='utf-8').write(s)
+print('patched2')
+s=open(p,encoding='utf-8').read()
+rep("  const safeName = file.name.replace(/[^\\p{L}\\p{N}._-]/gu, '_');\n  const path = userId + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName;","  const ext = (file.name.match(/\\.([A-Za-z0-9]{1,5})$/)?.[1] || 'jpg').toLowerCase();\n  const path = userId + '/' + Date.now() + '-' + crypto.randomUUID() + '.' + ext;")
+rep("catch (e) { say((e as Error).message || 'حدث خطأ'); }","catch (e) { const m = String((e as Error).message || ''); say(m.length > 160 || /\\/\\d{9,}-/.test(m) ? 'تعذّر إتمام العملية. جرّب مرة تانية بصورة أصغر، ولو اتكرر ابعت لقطة للإدارة.' : (m || 'حدث خطأ')); }")
+rep("{message && <div role=\"status\" style={{ ...styles.card, color: '#145b45' }}>{message}</div>}","{message && <div role=\"status\" style={{ ...styles.card, color: '#145b45', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{message.length > 160 ? message.slice(0, 160) + '…' : message}</div>}")
+rep("card: { minWidth: 0, maxWidth: '100%',","card: { minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere',")
+open(p,'w',encoding='utf-8').write(s)
+print('patched3')
+s=open(p,encoding='utf-8').read()
+rep("say('تم إرسال طلب الانضمام للإدارة للمراجعة.');","say('تم الإرسال');")
+rep("<style>{'@keyframes saree-spin","{message === 'تم الإرسال' && <div role=\"status\" style={{ background: '#F1FAD3', color: '#3E7A00', borderRadius: 12, padding: '10px 12px', fontWeight: 800, textAlign: 'center' }}>✓ تم الإرسال</div>}<style>{'@keyframes saree-spin")
+rep("{message && <div role=\"status\" style={{ ...styles.card, color: '#145b45',","{message && !(tab === 'partner' && message === 'تم الإرسال') && <div role=\"status\" style={{ ...styles.card, color: '#145b45',")
+open(p,'w',encoding='utf-8').write(s)
+print('patched4')
