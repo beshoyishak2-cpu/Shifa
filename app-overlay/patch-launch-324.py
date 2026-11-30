@@ -1364,3 +1364,65 @@ rep("<style>{'@keyframes saree-spin","{message === 'تم الإرسال' && <div
 rep("{message && <div role=\"status\" style={{ ...styles.card, color: '#145b45',","{message && !(tab === 'partner' && message === 'تم الإرسال') && <div role=\"status\" style={{ ...styles.card, color: '#145b45',")
 open(p,'w',encoding='utf-8').write(s)
 print('patched4')
+# patch-dialogs-326: in-app Arabic dialogs (lime theme, RTL) instead of the browser prompt/confirm. Run from the repo root.
+from pathlib import Path
+Path('src/sareeDialog.ts').write_text('''function open(title: string, withInput: boolean, ok: string, cancel: string): Promise<string | null> {
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.setAttribute('dir', 'rtl');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:#141B0D99;display:grid;place-items:center;padding:16px;font-family:inherit;color:#141B0D';
+    const card = document.createElement('div');
+    card.style.cssText = 'width:100%;max-width:380px;box-sizing:border-box;background:#fff;border:1px solid #EDEFE8;border-radius:16px;padding:16px;display:grid;gap:12px;box-shadow:0 3px 12px #123c2d08';
+    const t = document.createElement('b'); t.textContent = title; t.style.cssText = 'font-size:15px;line-height:1.6;overflow-wrap:anywhere';
+    card.appendChild(t);
+    let input: HTMLTextAreaElement | null = null;
+    if (withInput) {
+      input = document.createElement('textarea'); input.rows = 3;
+      input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #EDEFE8;border-radius:10px;background:#F7F8F5;color:#173b33;font:inherit;resize:vertical';
+      card.appendChild(input);
+    }
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+    const mk = (label: string, primary: boolean) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.style.cssText = 'border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:700;' + (primary ? 'background:#6FCB00;color:#fff' : 'background:#F1FAD3;color:#3E7A00');
+      return b;
+    };
+    const okBtn = mk(ok, true), noBtn = mk(cancel, false);
+    const done = (v: string | null) => { overlay.remove(); resolve(v); };
+    okBtn.onclick = () => done(input ? input.value.trim() : 'ok');
+    noBtn.onclick = () => done(null);
+    row.appendChild(okBtn); row.appendChild(noBtn); card.appendChild(row); overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    if (input) input.focus();
+  });
+}
+export const sareePrompt = (title: string) => open(title, true, 'تأكيد', 'إلغاء');
+export const sareeConfirm = async (title: string) => (await open(title, false, 'تأكيد', 'إلغاء')) !== null;
+''', encoding='utf-8')
+
+p='src/SareeOperationsPanel.tsx'
+s=open(p,encoding='utf-8').read()
+def rep(old,new,n=1):
+    global s
+    assert s.count(old)==n, (s.count(old), old[:60])
+    s=s.replace(old,new)
+rep("const reason = approve ? null : (window.prompt('اكتب سبب الرفض') || '');","const reason = approve ? null : ((await sareePrompt('اكتب سبب الرفض (هيوصل للمتقدم)')) || '');")
+rep("const note = approve ? null : (window.prompt('سبب رفض الإيصال') || '');","const note = approve ? null : ((await sareePrompt('سبب رفض الإيصال')) || '');")
+rep("const reason = window.prompt('سبب الاعتذار عن الطلب؟') || '';","const reason = (await sareePrompt('سبب الاعتذار عن الطلب؟')) || '';")
+i=s.index('\n', s.index('import '))
+s=s[:i+1]+"import { sareePrompt } from './sareeDialog';\n"+s[i+1:]
+open(p,'w',encoding='utf-8').write(s)
+
+p='src/App.tsx'
+s=open(p,encoding='utf-8').read()
+rep("if(!window.confirm('هتخرج من حسابك وتحتاج رقمك وباسوردك للدخول تاني. تكمل؟'))return","if(!await sareeConfirm('هتخرج من حسابك وتحتاج رقمك وباسوردك للدخول تاني. تكمل؟'))return",2)
+rep("import './style.css';\n","import './style.css';\nimport { sareeConfirm } from './sareeDialog';\n")
+open(p,'w',encoding='utf-8').write(s)
+for f,old,new,imp in [
+ ('src/LocationSystem.tsx',"if(!window.confirm('حذف عنوان \"'+a.label+' - '+a.street+'\"؟'))return;","if(!await sareeConfirm('حذف عنوان \"'+a.label+' - '+a.street+'\"؟'))return;","import { sareeConfirm } from './sareeDialog';\n"),
+ ('src/SareeBatch.tsx',"if (!window.confirm('تلغي الطلب ده؟')) return;","if (!(await sareeConfirm('تلغي الطلب ده؟'))) return;","import { sareeConfirm } from './sareeDialog';\n")]:
+    t=open(f,encoding='utf-8').read()
+    assert t.count(old)==1, f
+    t=imp+t.replace(old,new)
+    open(f,'w',encoding='utf-8').write(t)
+print('patched 326')
