@@ -610,6 +610,15 @@ html,body,#root,button,a,nav,aside,header,label,h1,h2,h3,p,small,b,span,.panel,.
 input,textarea,select,[contenteditable],.selectable,.saree-report-csv{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 button,.nav,[role=button]{touch-action:manipulation}
 """)
+
+# ===== PREVIEW / ADMIN-BUTTON FIXES (patch 6) =====
+rep("setAdminPreview(true);setRole('customer');setTab('home');setTabHistory([]);", "if(backendReady&&SAREE_REAL_ROLE!=='admin')return;SAREE_PREVIEWING=true;setAdminPreview(true);setRole('customer');setTabState('home');setTabHistory([]);")
+rep("let SAREE_LAST_UID:string='';", "let SAREE_LAST_UID:string='';\nlet SAREE_REAL_ROLE:string='';")
+rep("if(!session?.user.id){setRole('customer');setTab('home');setMerchantIds([]);", "if(!session?.user.id){SAREE_LAST_UID='';SAREE_REAL_ROLE='';setAdminPreview(false);setRole('customer');setTabState('home');setTabHistory([]);setMerchantIds([]);")
+rep("if(profile.data?.role){setRole(profile.data.role as Role);", "SAREE_REAL_ROLE=String(profile.data?.role||'');if(SAREE_REAL_ROLE!=='admin')setAdminPreview(false);if(profile.data?.role){if(!(SAREE_REAL_ROLE==='admin'&&SAREE_LAST_UID===session.user.id&&SAREE_PREVIEWING))setRole(profile.data.role as Role);")
+rep("{adminPreview&&<button className=\"admin-return\" onClick={exitPreview}>", "{adminPreview&&(!backendReady||SAREE_REAL_ROLE==='admin')&&<button className=\"admin-return\" onClick={exitPreview}>")
+rep("const exitPreview=()=>{setAdminPreview(false);setRole('admin');", "const exitPreview=()=>{SAREE_PREVIEWING=false;setAdminPreview(false);if(backendReady&&SAREE_REAL_ROLE!=='admin'){setRole((SAREE_REAL_ROLE||'customer') as Role);setTabState(SAREE_REAL_ROLE&&SAREE_REAL_ROLE!=='customer'?'overview':'home');return;}setRole('admin');")
+rep("let SAREE_REAL_ROLE:string='';", "let SAREE_REAL_ROLE:string='';\nlet SAREE_PREVIEWING:boolean=false;")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
