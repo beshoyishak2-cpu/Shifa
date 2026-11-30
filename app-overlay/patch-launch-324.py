@@ -903,7 +903,7 @@ export function SareeRxEmpty({ filter, empty }: { filter: 'active' | 'past'; emp
 wr('src/SareeRx.tsx', R)
 rep("import { SareeMyPrescriptions, SareeRxReply } from './SareeRx';", "import { SareeMyPrescriptions, SareeRxReply, SareeRxOrders, SareeRxEmpty } from './SareeRx';")
 rep("{rows.length===0?<Empty title={orderFilter==='active'?'لا توجد طلبات جارية':'لا توجد طلبات سابقة'} hint=\"اطلب من أي متجر وسيظهر طلبك هنا.\"/>:rows.map(o=>{const st",
-    "<SareeRxOrders filter={orderFilter}/>{rows.length===0?<SareeRxEmpty filter={orderFilter} empty={<Empty title={orderFilter==='active'?'لا توجد طلبات جارية':'لا توجد طلبات سابقة'} hint=\"اطلب من أي متجر وسيظهر طلبك هنا.\"/>}/>:rows.map(o=>{const st")
+    "{rows.length===0?<SareeRxEmpty filter={orderFilter} empty={<Empty title={orderFilter==='active'?'لا توجد طلبات جارية':'لا توجد طلبات سابقة'} hint=\"اطلب من أي متجر وسيظهر طلبك هنا.\"/>}/>:rows.map(o=>{const st")
 rep("setTab('my-rx');notify(", "setOrderFilter('active');setTab('orders');notify(")
 rep("onClick={()=>setTab('my-rx')}>روشتاتي والردود</button>", "onClick={()=>{setOrderFilter('active');setTab('orders')}}>روشتاتي وردود الصيدلية (في طلباتي)</button>")
 c = rd('src/style.css')
@@ -911,6 +911,156 @@ wr('src/style.css', c + """
 /* rx inside orders */
 .saree-rx-note{margin:10px 0 0;background:#F1FAD3;color:#141B0D;border-radius:12px;padding:8px 12px;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
 .saree-rx-wait{margin:8px 0 0;color:#6D7466;font-size:11px}
+""")
+
+# ===== BATCH 13: captain earnings, customer cancel + admin switch, rx image shrink, offer expiry, default address, small fixes. Needs saree-440-batch.sql =====
+wr('src/SareeBatch.tsx', r'''import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+
+const err = (e: any) => [e?.message, e?.hint, e?.code].filter(Boolean).join(' · ') || 'خطأ غير معروف';
+
+export function useCancelEnabled() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    void supabase.from('saree_app_config').select('value').eq('key', 'customer_cancel_enabled').maybeSingle().then(({ data }) => {
+      if (!live || !data) return;
+      const v = String((data as any).value ?? '').toLowerCase().replace(/"/g, '');
+      setOn(!(v === 'false' || v === '0' || v === 'off' || v === 'no'));
+    });
+    return () => { live = false; };
+  }, []);
+  return on;
+}
+
+export function SareeCancelButton({ orderId, status, onDone, notify }: { orderId: string; status: string; onDone: () => void; notify: (m: string) => void }) {
+  const on = useCancelEnabled();
+  const [busy, setBusy] = useState(false);
+  if (!on || status !== 'جديد') return null;
+  const go = async () => {
+    if (!window.confirm('تلغي الطلب ده؟')) return;
+    setBusy(true);
+    if (supabase) {
+      const { error } = await supabase.rpc('saree_customer_cancel_order', { p_order_id: orderId });
+      if (error) { setBusy(false); notify('تعذر إلغاء الطلب: ' + err(error)); return; }
+    }
+    setBusy(false); notify('تم إلغاء الطلب'); onDone();
+  };
+  return <button className="saree-order-cancel" disabled={busy} onClick={() => void go()}>{busy ? 'جارٍ الإلغاء...' : 'إلغاء الطلب'}</button>;
+}
+
+export function SareeCancelSwitch() {
+  const [on, setOn] = useState(true);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from('saree_app_config').select('value').eq('key', 'customer_cancel_enabled').maybeSingle().then(({ data }) => {
+      if (!data) return;
+      const v = String((data as any).value ?? '').toLowerCase().replace(/"/g, '');
+      setOn(!(v === 'false' || v === '0' || v === 'off' || v === 'no'));
+    });
+  }, []);
+  const flip = async () => {
+    const next = !on; setMsg('');
+    if (supabase) {
+      const { error } = await supabase.rpc('saree_admin_set_config', { p_key: 'customer_cancel_enabled', p_value: next });
+      if (error) { setMsg('تعذر الحفظ: ' + err(error)); return; }
+    } else setMsg('ده عرض تجريبي، الحفظ الحقيقي بعد تسجيل الدخول.');
+    setOn(next);
+    if (supabase) setMsg(next ? 'اتفعّل: العميل يقدر يلغي الطلب لحد ما المتجر يقبله.' : 'اتقفل: العميل مش هيقدر يلغي الطلب (والسيرفر بيرفض كمان).');
+  };
+  return <>
+    <h3>إلغاء الطلب من العميل</h3>
+    <div className="saree-switch-row">
+      <span>{on ? 'مفعّل: العميل يلغي طلبه قبل ما المتجر يقبله' : 'متوقف: العميل مش بيقدر يلغي'}</span>
+      <button type="button" role="switch" aria-checked={on} className={'saree-switch' + (on ? ' on' : '')} onClick={() => void flip()}><i /></button>
+    </div>
+    {msg && <p className="muted" role="status">{msg}</p>}
+  </>;
+}
+
+export async function sareeShrink(blob: Blob): Promise<Blob> {
+  try {
+    if (!blob.type.startsWith('image/') || blob.type === 'image/gif') return blob;
+    const bmp = await createImageBitmap(blob);
+    const max = 1600;
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d'); if (!ctx) return blob;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h);
+    const out: Blob | null = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.8));
+    return out && out.size < blob.size ? out : blob;
+  } catch { return blob; }
+}
+''')
+rep("import { SareeMyPrescriptions, SareeRxReply, SareeRxOrders, SareeRxEmpty } from './SareeRx';", "import { SareeMyPrescriptions, SareeRxReply, SareeRxOrders, SareeRxEmpty } from './SareeRx'; import { SareeCancelButton, sareeShrink } from './SareeBatch';")
+# captain earnings: real captain = courierId equals the signed-in user
+rep("orders.filter(o=>o.driver==='الكابتن التجريبي'&&o.status==='تم التسليم')", "orders.filter(o=>(backendReady?(!!currentUserId&&o.courierId===currentUserId):o.courierId==='demo-courier')&&o.status==='تم التسليم')")
+# customer cancel button on the order card
+rep("{live?<button className=\"saree-add-btn saree-order-cta\" onClick={()=>openTracking(o)}>تتبع الطلب</button>:", "{live?<button className=\"saree-add-btn saree-order-cta\" onClick={()=>openTracking(o)}>تتبع الطلب</button>:")
+rep("<div className=\"saree-order-sub\"><button className=\"saree-order-invoice\" onClick={()=>openInvoice(o)}>فاتورة</button></div></article>})}</section>};", "<div className=\"saree-order-sub\"><button className=\"saree-order-invoice\" onClick={()=>openInvoice(o)}>فاتورة</button>{o.kind==='طلب متجر'||!backendReady?<SareeCancelButton orderId={o.id} status={o.status} notify={notify} onDone={()=>{if(backendReady)void refreshOrders();else setOrders(v=>v.map(x=>x.id===o.id?{...x,status:'ملغي'}:x))}}/>:null}</div></article>})}<SareeRxOrders filter={orderFilter}/></section>};")
+# rx image: shrink before upload
+rep("const blob=await (await fetch(prescription.data)).blob();", "const blob=await sareeShrink(await (await fetch(prescription.data)).blob());")
+# sign out only on this device
+s = s.replace("await supabase?.auth.signOut();", "await supabase?.auth.signOut({scope:'local'});")
+# notifications: retry once
+rep("const {data}=await sb.from('saree_notifications').select('id,title,body,order_id,read_at,created_at').order('created_at',{ascending:false}).limit(40);", "const qn=()=>sb.from('saree_notifications').select('id,title,body,order_id,read_at,created_at').order('created_at',{ascending:false}).limit(40);let {data,error:qerr}=await qn();if(qerr||!Array.isArray(data)){await new Promise(r=>setTimeout(r,2500));({data}=await qn())}")
+# admin switch in settings
+S = rd('src/SareeSettings.tsx')
+assert S.count("<h3>رقم الدعم</h3>") == 1
+S = S.replace("<h3>رقم الدعم</h3>", "<SareeCancelSwitch/>\n    <h3>رقم الدعم</h3>")
+S = S.replace("import { supabase } from './lib/supabase';", "import { supabase } from './lib/supabase';\nimport { SareeCancelSwitch } from './SareeBatch';", 1)
+wr('src/SareeSettings.tsx', S)
+# offer expiry
+O = rd('src/SareeOffers.tsx')
+def orep(old, new):
+    global O
+    assert O.count(old) == 1, old[:50]
+    O = O.replace(old, new)
+orep("const pull = async () => {\n      const { data, error }", "const pull = async () => {\n      try { await supabase!.rpc('saree_expire_offers'); } catch { /* optional */ }\n      const { data, error }")
+orep("const [msg, setMsg] = useState('');", "const [msg, setMsg] = useState('');\n  const [days, setDays] = useState('0');")
+orep("{ p_product_id: id, p_new_price: np }", "{ p_product_id: id, p_new_price: np, p_ends_at: np !== null && Number(days) > 0 ? new Date(Date.now() + Number(days) * 86400000).toISOString() : null }")
+orep("(لازم SQL ملف 390)", "(لازم SQL ملف 390 و 440)")
+orep("{msg && <p className=\"muted\" role=\"status\">{msg}</p>}\n      <div className=\"order-actions\">\n        <button className=\"primary small\" disabled={!valid || busy}", "<label>مدة العرض<select value={days} onChange={e => setDays(e.target.value)}><option value=\"0\">لحد ما ألغيه بنفسي</option><option value=\"1\">يوم واحد</option><option value=\"3\">3 أيام</option><option value=\"7\">أسبوع</option><option value=\"14\">أسبوعين</option></select></label>\n      {msg && <p className=\"muted\" role=\"status\">{msg}</p>}\n      <div className=\"order-actions\">\n        <button className=\"primary small\" disabled={!valid || busy}")
+orep("العرض يفضل شغال لحد ما تلغيه بنفسك.", "لو اخترت مدة، السعر بيرجع للأصلي لوحده بعد انتهائها.")
+wr('src/SareeOffers.tsx', O)
+# default address picks itself on a fresh sign-in
+L = rd('src/LocationSystem.tsx')
+o1 = "const m2=uniqAddr(mapped);setAddresses(m2);localStorage.setItem(KEY,JSON.stringify(m2));"
+assert L.count(o1) == 1
+L = L.replace(o1, o1 + "const dflt=m2.find(a=>a.def);let chosen:any=null;try{chosen=JSON.parse(localStorage.getItem('saree3:selected-address')||'null')}catch{}if(dflt&&!(chosen&&chosen.street)){setCurrent(dflt);localStorage.setItem('saree3:selected-address',JSON.stringify(dflt));window.dispatchEvent(new CustomEvent('saree3:address-selected',{detail:dflt}))}")
+wr('src/LocationSystem.tsx', L)
+# offline fetch noise
+I = rd('src/lib/issue-log.ts')
+a1 = "catch(e){record('تعذر الاتصال بالخادم '+u+': '+String(e));throw e}"
+a2 = "window.addEventListener('unhandledrejection',(e:PromiseRejectionEvent)=>record(e.reason));"
+assert I.count(a1) == 1 and I.count(a2) == 1
+I = I.replace(a1, "catch(e){if(navigator.onLine!==false&&document.visibilityState!=='hidden')record('تعذر الاتصال بالخادم '+u+': '+String(e));throw e}")
+I = I.replace(a2, "window.addEventListener('unhandledrejection',(e:PromiseRejectionEvent)=>{const m=String((e.reason&&(e.reason as any).message)||e.reason||'');if(/Failed to fetch|Load failed|NetworkError/i.test(m)&&(navigator.onLine===false||document.visibilityState==='hidden'))return;record(e.reason)});")
+wr('src/lib/issue-log.ts', I)
+# newest first everywhere
+NEWEST = ".sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))"
+rep("const rows=orders.filter(o=>orderFilter==='active'?active(o):!active(o));", "const rows=orders.filter(o=>orderFilter==='active'?active(o):!active(o))" + NEWEST + ";")
+rep("(backendReady?o.courierId===currentUserId:o.courierId==='demo-courier')):true);return <section className=\"panel\">", "(backendReady?o.courierId===currentUserId:o.courierId==='demo-courier')):true)" + NEWEST + ";return <section className=\"panel\">")
+R2 = rd('src/SareeRx.tsx')
+q1 = "const rows = all.filter(r => (filter === 'active') === rxActive(r.status));"
+assert R2.count(q1) == 1
+R2 = R2.replace(q1, "const rows = all.filter(r => (filter === 'active') === rxActive(r.status)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));")
+wr('src/SareeRx.tsx', R2)
+c = rd('src/style.css')
+wr('src/style.css', c + """
+/* batch 13 */
+.saree-rx-card .saree-order-info b{font-size:14px;line-height:1.4}
+.saree-rx-card .saree-order-chip{font-size:11px;padding:6px 10px;white-space:nowrap}
+.saree-rx-card .saree-order-top{align-items:flex-start;gap:8px}
+.saree-order-cancel{border:1px solid #D24A43;background:#fff;color:#D24A43;border-radius:12px;padding:8px 14px;font-weight:700;font-size:12px}
+.saree-switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#F3F4F1;border-radius:14px;padding:12px 14px;font-size:12px;color:#141B0D}
+.saree-switch{flex:0 0 auto;width:52px;height:30px;border-radius:999px;background:#E4E7DE;position:relative;border:0;padding:0}
+.saree-switch i{position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(20,27,13,.3);transition:inset-inline-start .15s}
+.saree-switch.on{background:#6FCB00}
+.saree-switch.on i{inset-inline-start:25px}
 """)
 # css
 c = rd('src/style.css')
