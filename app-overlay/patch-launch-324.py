@@ -1426,3 +1426,159 @@ for f,old,new,imp in [
     t=imp+t.replace(old,new)
     open(f,'w',encoding='utf-8').write(t)
 print('patched 326')
+
+import re
+open('src/sareeMap.ts','w',encoding='utf-8').write('''// Sari3 map look: Leaflet layout stays as is, only the base map is swapped to
+// OpenFreeMap (vector, free, no key) drawn through maplibre-gl-leaflet.
+// Falls back to the old OpenStreetMap tiles if anything fails to load.
+const OFM = 'https://tiles.openfreemap.org/styles/positron';
+const LIME = '#6FCB00';
+const MAPLIBRE = 'https://unpkg.com/maplibre-gl@4.7.1/dist/';
+const PLUGIN = 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js';
+const RTL = 'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.js';
+
+const loadScript = (src: string) => new Promise<void>((ok, no) => {
+  const s = document.createElement('script');
+  s.src = src; s.onload = () => ok(); s.onerror = () => no(new Error('load ' + src));
+  document.head.appendChild(s);
+});
+let libs: Promise<void> | null = null;
+const loadLibs = () => libs || (libs = (async () => {
+  const w = window as any;
+  if (!w.maplibregl) {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = MAPLIBRE + 'maplibre-gl.css'; document.head.appendChild(l);
+    await loadScript(MAPLIBRE + 'maplibre-gl.js');
+  }
+  if (!w.L?.maplibreGL) await loadScript(PLUGIN);
+  try { w.maplibregl.setRTLTextPlugin(RTL, true); } catch { /* labels still show, only shaping differs */ }
+})().catch(e => { libs = null; throw e; }));
+
+const osmFallback = (L: any, map: any) => {
+  try { L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map); } catch { /* map already closed */ }
+};
+
+const restyle = (gl: any) => {
+  const layers = (gl.getStyle().layers || []) as any[];
+  for (const l of layers) {
+    try {
+      const id: string = l.id;
+      if (l.type === 'background') gl.setPaintProperty(id, 'background-color', '#D2F8E1');
+      else if (l.type === 'fill' && id === 'water') gl.setPaintProperty(id, 'fill-color', '#8EDBED');
+      else if (l.type === 'fill' && /park|wood|grass|landcover|landuse|building/.test(id) && !/ice|glacier/.test(id)) gl.setPaintProperty(id, 'fill-color', '#E6F1E9');
+      else if (l.type === 'line' && /waterway/.test(id)) gl.setPaintProperty(id, 'line-color', '#8EDBED');
+      else if (l.type === 'line' && /casing/.test(id)) gl.setPaintProperty(id, 'line-color', '#DDEBE2');
+      else if (l.type === 'line' && /highway|road|bridge|tunnel|railway|transit|path|ferry/.test(id)) gl.setPaintProperty(id, 'line-color', '#A9C4CA');
+      if (l.type === 'symbol' && l.layout && l.layout['text-field']) {
+        // Arabic names first; fix the OSM spelling of Mallawi
+        gl.setLayoutProperty(l.id, 'text-field', ['let', 'n', ['coalesce', ['get', 'name:ar'], ['get', 'name']],
+          ['match', ['var', 'n'], 'ملوي', 'ملوى', ['var', 'n']]]);
+      }
+    } catch { /* skip layers the style does not allow changing */ }
+  }
+};
+
+// Credit stays (licence), but as a small "©" button that opens the text on tap.
+const sareeCredit = (L: any, map: any) => {
+  try { map.attributionControl?.remove(); } catch { /* none */ }
+  const Ctl = L.Control.extend({
+    onAdd() {
+      const box = L.DomUtil.create('div');
+      const btn = L.DomUtil.create('button', '', box) as HTMLButtonElement;
+      const txt = L.DomUtil.create('div', '', box) as HTMLDivElement;
+      btn.type = 'button'; btn.textContent = '©'; btn.setAttribute('aria-label', 'حقوق الخريطة');
+      btn.style.cssText = 'width:22px;height:22px;border-radius:50%;border:0;background:#ffffffcc;color:#141B0D;font:700 12px/22px sans-serif;padding:0;cursor:pointer;display:block;margin-inline-start:auto';
+      txt.textContent = '© OpenStreetMap contributors · OpenFreeMap';
+      txt.style.cssText = 'display:none;margin-bottom:4px;padding:4px 8px;border-radius:8px;background:#ffffffee;color:#141B0D;font:10px sans-serif;direction:ltr;white-space:nowrap';
+      L.DomEvent.disableClickPropagation(box);
+      btn.onclick = () => { txt.style.display = txt.style.display === 'none' ? 'block' : 'none'; };
+      return box;
+    },
+  });
+  new Ctl({ position: 'bottomright' }).addTo(map);
+};
+
+export const sareeBaseMap = (L: any, map: any) => {
+  sareeCredit(L, map);
+  loadLibs().then(() => {
+    if (!map || !map._container || !map._container.isConnected) return;
+    const layer = L.maplibreGL({ style: OFM, attributionControl: false });
+    layer.addTo(map);
+    const gl = layer.getMaplibreMap();
+    let ok = false;
+    gl.on('load', () => { ok = true; restyle(gl); });
+    gl.on('error', () => { if (!ok) { try { map.removeLayer(layer); } catch { /* */ } ok = true; osmFallback(L, map); } });
+  }).catch(() => osmFallback(L, map));
+};
+
+const RANGE = '#5DBB86';
+export const SARI3_RANGE_STYLE = { color: RANGE, weight: 1.5, opacity: 0.55, fillColor: RANGE, fillOpacity: 0.15 };
+
+// 5 km range circle that follows the pin
+export const sareeRangeCircle = (L: any, map: any, marker: any, km = 5) => {
+  const c = L.circle(marker.getLatLng(), { radius: km * 1000, interactive: false, ...SARI3_RANGE_STYLE }).addTo(map);
+  marker.on('move', () => c.setLatLng(marker.getLatLng()));
+  return c;
+};
+''')
+def edit(p,pairs,imp):
+    s=open(p,encoding='utf-8').read()
+    for old,new in pairs:
+        assert s.count(old)==1,(p,old[:60])
+        s=s.replace(old,new)
+    i=s.index('\n',s.index('import '))
+    s=s[:i+1]+imp+s[i+1:]
+    open(p,'w',encoding='utf-8').write(s)
+OSM="L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);"
+edit('src/LocationSystem.tsx',[
+ (OSM,"sareeBaseMap(L,map);"),
+ ("      marker.on('dragend',","      sareeRangeCircle(L,map,marker);\n      marker.on('dragend',")],
+ "import { sareeBaseMap, sareeRangeCircle } from './sareeMap';\n")
+edit('src/PrivateTripMap.tsx',[
+ ("L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(m);","sareeBaseMap(L,m);"),
+ ("{radius:radius*1000,color:'#20b46b',weight:1,opacity:.65,fillOpacity:.035,dashArray:'6 7'}","{radius:radius*1000,interactive:false,...SARI3_RANGE_STYLE}")],
+ "import { sareeBaseMap, SARI3_RANGE_STYLE } from './sareeMap';\n")
+print('patched 327')
+
+def edit(p,pairs,imp=None):
+    s=open(p,encoding='utf-8').read()
+    for old,new in pairs:
+        assert s.count(old)==1,(p,old[:60])
+        s=s.replace(old,new)
+    if imp:
+        i=s.index('\n',s.index('import '))
+        s=s[:i+1]+imp+s[i+1:]
+    open(p,'w',encoding='utf-8').write(s)
+
+# 1) support phone: local numbers like 01555521413 need the 20 country code for wa.me / tel
+edit('src/App.tsx',[
+ ("let SARI3_SUPPORT_PHONE:string='+201555521413';","let SARI3_SUPPORT_PHONE:string='+201555521413';\nconst sariIntl=(p:string)=>{const d=String(p||'').replace(/\\D/g,'');return /^0\\d{10}$/.test(d)?'2'+d:d};"),
+ ("'https://wa.me/'+SARI3_SUPPORT_PHONE.replace(/[^\\d]/g,'')+'?text='","'https://wa.me/'+sariIntl(SARI3_SUPPORT_PHONE)+'?text='"),
+ ("'tel:'+SARI3_SUPPORT_PHONE.replace(/[^+\\d]/g,'')","'tel:+'+sariIntl(SARI3_SUPPORT_PHONE)"),
+])
+
+# 2) admin card: reset a customer's password
+edit('src/SareeSettings.tsx',[
+ ("  const [needSql, setNeedSql] = useState(false);\n","  const [needSql, setNeedSql] = useState(false);\n  const [rp, setRp] = useState({ phone: '', pass: '' });\n  const [rpMsg, setRpMsg] = useState('');\n  const [rpBusy, setRpBusy] = useState(false);\n"),
+ ("  const saveTrip = async () => {","""  const resetPass = async () => {
+    const d = rp.phone.replace(/\\D/g, '');
+    const ok = /^201[0125]\\d{8}$/.test(d) || /^01[0125]\\d{8}$/.test(d);
+    if (!ok) { setRpMsg('اكتب رقم موبايل مصري صحيح (11 رقم)'); return; }
+    if (rp.pass.length < 8) { setRpMsg('كلمة المرور الجديدة لازم تكون 8 حروف أو أرقام على الأقل'); return; }
+    if (!(await sareeConfirm('تغيير كلمة مرور الحساب ' + rp.phone + '؟ اتأكد إن صاحب الحساب هو اللي طلب.'))) return;
+    setRpBusy(true); setRpMsg('');
+    const { error } = await supabase!.rpc('saree_admin_reset_customer_password', { p_phone: rp.phone, p_password: rp.pass });
+    setRpBusy(false);
+    if (!error) { setRpMsg('✓ اتغيّرت كلمة المرور للحساب ' + rp.phone + '. ابعتها للعميل على الواتساب.'); return; }
+    const m = String(error.message || '');
+    setRpMsg(/no_account/.test(m) ? 'مفيش حساب بالرقم ده' : /not_admin/.test(m) ? 'مفيش عندك صلاحية الأدمن' : /bad_phone/.test(m) ? 'رقم الموبايل غير صحيح' : /short_password/.test(m) ? 'كلمة المرور قصيرة' : /Could not find the function|PGRST202|42883/.test(m + (error.code || '')) ? 'لازم تشغّل ملف SQL رقم 510 مرة واحدة الأول' : 'تعذر التغيير: ' + err(error));
+  };
+  const saveTrip = async () => {"""),
+ ("    <h3>أسعار المشاوير (ابعتلي مشوار)</h3>","""    <h3>إعادة تعيين كلمة مرور عميل</h3>
+    <p className="muted">اتأكد إن اللي بيطلب هو صاحب الحساب قبل ما تغيّر.</p>
+    {rpMsg && <p className="muted" role="status">{rpMsg}</p>}
+    <label>رقم موبايل العميل<input value={rp.phone} onChange={e => setRp({ ...rp, phone: e.target.value })} placeholder="01012345678" inputMode="tel" dir="ltr" autoComplete="off" /></label>
+    <label>كلمة المرور الجديدة (8 على الأقل)<input value={rp.pass} onChange={e => setRp({ ...rp, pass: e.target.value })} dir="ltr" autoComplete="off" /></label>
+    <button className="primary full" disabled={rpBusy} onClick={() => void resetPass()}>{rpBusy ? 'جاري التغيير...' : 'تغيير كلمة المرور'}</button>
+    <h3>أسعار المشاوير (ابعتلي مشوار)</h3>"""),
+],"import { sareeConfirm } from './sareeDialog';\n")
+print('patched 328')
