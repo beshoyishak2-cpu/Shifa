@@ -738,7 +738,7 @@ export function SareePrice({ id, price }: { id: string; price: number }) {
   const old = OFFERS[id];
   if (!old || old <= price) return <>{money(price)}</>;
   const pct = Math.round((1 - price / old) * 100);
-  return <>{money(price)} <s className="saree-old">{money(old)}</s> <i className="saree-off">خصم {pct}%</i></>;
+  return <span className="saree-price"><span className="saree-now">{money(price)}</span><span className="saree-was"><s className="saree-old">{money(old)}</s><i className="saree-off">خصم {pct}%</i></span></span>;
 }
 
 export function SareeOfferEditor({ id, price, onPrice }: { id: string; price: number; onPrice: (p: number) => void }) {
@@ -797,12 +797,120 @@ c = rd('src/style.css')
 assert 'saree-off-badge' not in c
 wr('src/style.css', c + """
 /* saree-off-badge */
-.saree-old{text-decoration:line-through;color:#6D7466;font-size:.82em;font-weight:600}
+.saree-price{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1.25;vertical-align:middle}
+.saree-now{white-space:nowrap}
+.saree-was{display:flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap}
+.saree-old{white-space:nowrap;text-decoration:line-through;color:#6D7466;font-size:.82em;font-weight:600}
 .cart-line{flex-wrap:wrap;gap:8px;align-items:center}
 .cart-line>span{flex:1 1 130px;min-width:0}
 .cart-line>b{white-space:nowrap}
 .cart-line button{white-space:nowrap;flex-shrink:0}
-.saree-off{font-style:normal;background:#6FCB00;color:#141B0D;border-radius:999px;padding:1px 8px;font-size:.78em;font-weight:900}
+.saree-off{white-space:nowrap;display:inline-block;font-style:normal;background:#6FCB00;color:#141B0D;border-radius:999px;padding:1px 8px;font-size:.78em;font-weight:900}
+""")
+
+# ===== SAVED ADDRESSES: no duplicates, delete, set default (patch 11). Needs saree-420-addresses.sql for delete/default =====
+L = rd('src/LocationSystem.tsx')
+def lrep(old, new):
+    global L
+    assert L.count(old) == 1, old[:60]
+    L = L.replace(old, new)
+lrep("type SavedAddress={id:string;label:string;area:string;street:string;landmark:string;unit:string;lat:number|null;lng:number|null};",
+     "type SavedAddress={id:string;label:string;area:string;street:string;landmark:string;unit:string;lat:number|null;lng:number|null;def?:boolean;ids?:string[]};\nconst addrKey=(a:any)=>[a.label,a.area,a.street,a.landmark,a.unit].map(x=>String(x||'').trim().toLowerCase().replace(/\\s+/g,' ')).join('|');\nfunction uniqAddr(list:SavedAddress[]):SavedAddress[]{const m=new Map<string,SavedAddress>();for(const a of list){const k=addrKey(a);const f=m.get(k);if(!f)m.set(k,{...a,ids:[a.id]});else{f.ids=[...(f.ids||[]),a.id];if(a.def&&!f.def){f.def=true;f.id=a.id}}}return [...m.values()].sort((x,y)=>(y.def?1:0)-(x.def?1:0))}")
+lrep("const rows=await dbRequest('customer_addresses?select=id,label,area,street,landmark,unit_details,latitude,longitude&order=created_at.desc');",
+     "let rows:any;try{rows=await dbRequest('customer_addresses?select=id,label,area,street,landmark,unit_details,latitude,longitude,is_default&archived_at=is.null&order=created_at.desc')}catch{rows=await dbRequest('customer_addresses?select=id,label,area,street,landmark,unit_details,latitude,longitude,is_default&order=created_at.desc')}")
+lrep("lat:r.latitude??null,lng:r.longitude??null}));\n        setAddresses(mapped);localStorage.setItem(KEY,JSON.stringify(mapped));",
+     "lat:r.latitude??null,lng:r.longitude??null,def:!!r.is_default}));\n        const m2=uniqAddr(mapped);setAddresses(m2);localStorage.setItem(KEY,JSON.stringify(m2));")
+lrep("const item={...current,id:ownId||crypto.randomUUID()};\n    const next=[item,...addresses.filter(a=>a.id!==item.id)];",
+     "const same=addresses.find(a=>addrKey(a)===addrKey(current));const item={...current,id:same?.id||ownId||crypto.randomUUID(),def:same?.def||addresses.length===0};\n    const next=uniqAddr([item,...addresses.filter(a=>a.id!==item.id&&addrKey(a)!==addrKey(item))]);")
+lrep("is_default:item.label==='المنزل'})", "is_default:!!item.def})")
+lrep("  const save=async()=>{",
+     """  const removeAddr=async(a:SavedAddress)=>{
+    if(!window.confirm('حذف عنوان "'+a.label+' - '+a.street+'"؟'))return;
+    const ids=a.ids&&a.ids.length?a.ids:[a.id];
+    const next=addresses.filter(x=>addrKey(x)!==addrKey(a));setAddresses(next);localStorage.setItem(KEY,JSON.stringify(next));
+    if(current.id&&ids.includes(current.id)){setCurrent(empty);localStorage.removeItem('saree3:selected-address')}
+    try{await dbRequest('rpc/saree_delete_addresses',{method:'POST',body:JSON.stringify({p_ids:ids})})}catch(e){setError('اتحذف من الجهاز فقط. شغّل ملف SQL الجديد (420) لحذفه من الحساب: '+(e as Error).message)}
+  };
+  const makeDefault=async(a:SavedAddress)=>{
+    const next=addresses.map(x=>({...x,def:addrKey(x)===addrKey(a)})).sort((x,y)=>(y.def?1:0)-(x.def?1:0));setAddresses(next);localStorage.setItem(KEY,JSON.stringify(next));
+    try{await dbRequest('rpc/saree_set_default_address',{method:'POST',body:JSON.stringify({p_id:a.id})})}catch(e){setError('تعذر حفظ العنوان الافتراضي على الحساب: '+(e as Error).message)}
+  };
+  const save=async()=>{""")
+lrep("{addresses.map(a=><button className=\"s3-saved\" key={a.id} onClick={()=>select(a)}><b>{a.label}</b><span>{a.area} · {a.street}</span></button>)}",
+     "{addresses.map(a=><div className=\"s3-saved-row\" key={a.id}><button className=\"s3-saved\" onClick={()=>select(a)}><b>{a.label}{a.def?<em className=\"s3-def\">الافتراضي</em>:null}</b><span>{a.area} · {a.street}</span></button><div className=\"s3-saved-act\">{!a.def&&<button className=\"s3-mini\" onClick={()=>void makeDefault(a)}>افتراضي</button>}<button className=\"s3-mini s3-del\" onClick={()=>void removeAddr(a)}>حذف</button></div></div>)}")
+lrep("useState<SavedAddress[]>(()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}});", "useState<SavedAddress[]>(()=>{try{return uniqAddr(JSON.parse(localStorage.getItem(KEY)||'[]'))}catch{return[]}});")
+wr('src/LocationSystem.tsx', L)
+c = rd('src/style.css')
+wr('src/style.css', c + """
+/* s3 saved address actions */
+.s3-saved-row{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.s3-saved-row .s3-saved{flex:1;min-width:0;margin:0}
+.s3-saved-act{display:flex;flex-direction:column;gap:6px;justify-content:center}
+.s3-mini{border:1px solid #E4E7DE;background:#fff;color:#141B0D;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer}
+.s3-del{color:#D24A43;border-color:#D24A43}
+.cart-line>span.cart-emoji{flex:0 0 auto}
+.cart-line>.cart-info{flex:1 1 90px;min-width:0}
+.cart-line>.cart-info b{overflow-wrap:anywhere}
+.cart-line>.qty,.cart-line>strong{flex:0 0 auto;white-space:nowrap}
+.cart-info small{overflow-wrap:anywhere}
+.s3-def{font-style:normal;background:#F1FAD3;color:#3E7A00;border-radius:8px;padding:1px 8px;font-size:10px;margin-inline-start:8px}
+""")
+
+# ===== PRESCRIPTIONS INSIDE "طلباتي" (patch 12). Uses the RPC from saree-400-rx-reply.sql =====
+R = rd('src/SareeRx.tsx')
+assert 'SareeRxOrders' not in R
+R += r"""
+const RX_SHORT: Record<string, string> = { submitted: 'في انتظار الصيدلية', under_review: 'قيد المراجعة', approved: 'تمت الموافقة', rejected: 'مرفوضة' };
+const rxActive = (st: string) => st === 'submitted' || st === 'under_review';
+let RX_CACHE: any[] = [];
+const RX_LISTENERS = new Set<(r: any[]) => void>();
+let RX_TIMER = 0;
+async function rxLoad() {
+  let rows: any[] = [];
+  if (!supabase) { try { rows = JSON.parse(localStorage.getItem('saree3:rx-demo') || '[]'); } catch { rows = []; } }
+  else {
+    try { const { data, error } = await supabase.rpc('saree_customer_my_prescriptions'); if (!error && Array.isArray(data)) rows = data; else return; } catch { return; }
+  }
+  RX_CACHE = rows; RX_LISTENERS.forEach(f => f(rows));
+}
+function useRx() {
+  const [rows, setRows] = useState<any[]>(RX_CACHE);
+  useEffect(() => {
+    RX_LISTENERS.add(setRows);
+    if (RX_LISTENERS.size === 1) { void rxLoad(); RX_TIMER = window.setInterval(() => void rxLoad(), 45000); }
+    else setRows(RX_CACHE);
+    return () => { RX_LISTENERS.delete(setRows); if (!RX_LISTENERS.size) window.clearInterval(RX_TIMER); };
+  }, []);
+  return rows;
+}
+export function SareeRxOrders({ filter }: { filter: 'active' | 'past' }) {
+  const all = useRx();
+  const rows = all.filter(r => (filter === 'active') === rxActive(r.status));
+  if (!rows.length) return null;
+  return <>{rows.map(r => <article className="saree-order-card saree-rx-card" key={r.id}>
+    <div className="saree-order-top">
+      <div className="saree-order-info"><b>روشتة · {r.pharmacy_name || 'صيدلية'}</b><small>{new Date(r.created_at).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</small></div>
+      <span className={'saree-order-chip' + (rxActive(r.status) ? ' live' : '')}>{RX_SHORT[r.status] || r.status}</span>
+    </div>
+    {r.pharmacist_note ? <p className="saree-rx-note"><b>رد الصيدلي:</b> {r.pharmacist_note}</p> : <p className="saree-rx-wait">{rxActive(r.status) ? 'لسه مفيش رد من الصيدلية. هيظهر هنا أول ما ترد.' : 'الصيدلية ما كتبتش ملاحظة.'}</p>}
+  </article>)}</>;
+}
+export function SareeRxEmpty({ filter, empty }: { filter: 'active' | 'past'; empty: any }) {
+  const all = useRx();
+  return all.some(r => (filter === 'active') === rxActive(r.status)) ? null : empty;
+}
+"""
+wr('src/SareeRx.tsx', R)
+rep("import { SareeMyPrescriptions, SareeRxReply } from './SareeRx';", "import { SareeMyPrescriptions, SareeRxReply, SareeRxOrders, SareeRxEmpty } from './SareeRx';")
+rep("{rows.length===0?<Empty title={orderFilter==='active'?'لا توجد طلبات جارية':'لا توجد طلبات سابقة'} hint=\"اطلب من أي متجر وسيظهر طلبك هنا.\"/>:rows.map(o=>{const st",
+    "<SareeRxOrders filter={orderFilter}/>{rows.length===0?<SareeRxEmpty filter={orderFilter} empty={<Empty title={orderFilter==='active'?'لا توجد طلبات جارية':'لا توجد طلبات سابقة'} hint=\"اطلب من أي متجر وسيظهر طلبك هنا.\"/>}/>:rows.map(o=>{const st")
+rep("setTab('my-rx');notify(", "setOrderFilter('active');setTab('orders');notify(")
+rep("onClick={()=>setTab('my-rx')}>روشتاتي والردود</button>", "onClick={()=>{setOrderFilter('active');setTab('orders')}}>روشتاتي وردود الصيدلية (في طلباتي)</button>")
+c = rd('src/style.css')
+wr('src/style.css', c + """
+/* rx inside orders */
+.saree-rx-note{margin:10px 0 0;background:#F1FAD3;color:#141B0D;border-radius:12px;padding:8px 12px;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.saree-rx-wait{margin:8px 0 0;color:#6D7466;font-size:11px}
 """)
 # css
 c = rd('src/style.css')
