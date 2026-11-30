@@ -1,463 +1,53 @@
-import io
-def rd(p): return io.open(p, encoding='utf-8').read()
-def wr(p, s): io.open(p, 'w', encoding='utf-8').write(s)
-s = rd('src/App.tsx')
-def rep(old, new):
-    global s
-    assert s.count(old) == 1, (s.count(old), old[:90])
-    s = s.replace(old, new)
+-- SARI3-350: admin-editable settings (support phone), trip pricing, store delivery fee and min order.
+-- Safe to run more than once. Changes nothing that exists today; it only adds one table and three functions.
+do $$ begin
+ if to_regprocedure('public.shifa_is_admin()') is null then
+  raise exception 'SARI3-350: function shifa_is_admin() is missing. Nothing was changed.';
+ end if;
+end $$;
 
-# 1. splash controlled by app readiness (no own timer)
-rep(""" const [visible,setVisible]=useState(true);
- useEffect(()=>{
-  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const timer=window.setTimeout(()=>setVisible(false),reduce?400:1500);
-  return()=>window.clearTimeout(timer);
- },[]);
- if(!visible)return null;
- return <div className="saree-splash\"""", """ return <div className="saree-splash\"""")
+create table if not exists public.saree_app_config (
+ key text primary key check (key ~ '^[a-z0-9_]{1,60}$'),
+ value jsonb not null,
+ updated_at timestamptz not null default now()
+);
+alter table public.saree_app_config enable row level security;
+drop policy if exists "config readable" on public.saree_app_config;
+create policy "config readable" on public.saree_app_config for select to anon, authenticated using (true);
+revoke all on table public.saree_app_config from anon, authenticated;
+grant select on table public.saree_app_config to anon, authenticated;
 
-# 2. states
-rep("const [catalogLoading,setCatalogLoading]=useState(false);",
-    "const [catalogLoading,setCatalogLoading]=useState(false);const [authChecked,setAuthChecked]=useState(false),[catalogDone,setCatalogDone]=useState(false),[sectionsDone,setSectionsDone]=useState(false),[topDone,setTopDone]=useState(false),[splashMin,setSplashMin]=useState(false),[splashCacheWait,setSplashCacheWait]=useState(false),[splashMax,setSplashMax]=useState(false),[splashDone,setSplashDone]=useState(false);")
+create or replace function public.saree_admin_set_config(p_key text, p_value jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+ if not public.shifa_is_admin() then raise exception 'not authorized' using errcode = '42501'; end if;
+ insert into public.saree_app_config(key, value, updated_at) values (p_key, p_value, now())
+ on conflict (key) do update set value = excluded.value, updated_at = now();
+end $$;
+revoke all on function public.saree_admin_set_config(text, jsonb) from public, anon;
+grant execute on function public.saree_admin_set_config(text, jsonb) to authenticated;
 
-# 3. cached last data as initial state
-rep("[stores,setStores]=useState<StoreItem[]>(backendReady?[]:SAREE_DEMO_STORES)",
-    "[stores,setStores]=useState<StoreItem[]>(backendReady?(()=>{const v=load<any>('stores',[]);return Array.isArray(v)?v:[]})():SAREE_DEMO_STORES)")
-rep("[products,setProducts]=useState<Product[]>(backendReady?[]:SAREE_DEMO_PRODUCTS)",
-    "[products,setProducts]=useState<Product[]>(backendReady?(()=>{const v=load<any>('products',[]);return Array.isArray(v)?v:[]})():SAREE_DEMO_PRODUCTS)")
+create or replace function public.saree_admin_set_trip_pricing(p_price_per_km numeric, p_minimum_fare numeric, p_meter_start_fee numeric)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+ if not public.shifa_is_admin() then raise exception 'not authorized' using errcode = '42501'; end if;
+ if to_regclass('public.private_trip_pricing_settings') is null then raise exception 'table private_trip_pricing_settings is missing'; end if;
+ if p_price_per_km <= 0 or p_minimum_fare < 0 or p_meter_start_fee < 0 then raise exception 'invalid values'; end if;
+ update public.private_trip_pricing_settings
+    set price_per_km = p_price_per_km, minimum_fare = p_minimum_fare, meter_start_fee = p_meter_start_fee, is_configured = true
+  where id = true;
+ if not found then raise exception 'pricing row not found'; end if;
+end $$;
+revoke all on function public.saree_admin_set_trip_pricing(numeric, numeric, numeric) from public, anon;
+grant execute on function public.saree_admin_set_trip_pricing(numeric, numeric, numeric) to authenticated;
 
-# 4. clear/save cache only after auth is known (otherwise first render wipes the cache)
-rep("useEffect(()=>{if(backendReady&&!signedInPhone){setStores([]);setProducts([])}},[signedInPhone]);",
-    """useEffect(()=>{if(backendReady&&authChecked&&!signedInPhone){setStores([]);setProducts([])}},[signedInPhone,authChecked]);
- useEffect(()=>{const a=window.setTimeout(()=>setSplashMin(true),3000),b=window.setTimeout(()=>setSplashCacheWait(true),2500),c=window.setTimeout(()=>setSplashMax(true),9000);return()=>{window.clearTimeout(a);window.clearTimeout(b);window.clearTimeout(c)}},[]);
- const launchDataReady=!backendReady||(authChecked&&(!signedInPhone||((catalogDone||(stores.length>0&&splashCacheWait))&&sectionsDone&&topDone)));
- useEffect(()=>{if(!splashDone&&splashMin&&(launchDataReady||splashMax))setSplashDone(true)},[splashDone,splashMin,launchDataReady,splashMax]);""")
-rep("useEffect(()=>{if(backendReady){save('stores',stores);save('products',products)}},[stores,products]);",
-    "useEffect(()=>{if(backendReady&&authChecked){save('stores',stores);save('products',products)}},[stores,products,authChecked]);")
-
-# 5. auth: mark checked after the profile is loaded
-rep("const hydrate=async(session:Session|null)=>{if(!alive)return;setSignedInPhone(",
-    "const hydrate0=async(session:Session|null)=>{if(!alive)return;setSignedInPhone(")
-rep("setDriverOnline(Boolean(courier.data?.is_available));};supabase.auth.getSession()",
-    "setDriverOnline(Boolean(courier.data?.is_available));};const hydrate=async(session:Session|null)=>{try{await hydrate0(session)}catch{}finally{if(alive)setAuthChecked(true)}};supabase.auth.getSession()")
-
-# 6. catalog: merchants, categories and products in one parallel round trip
-rep("setCatalogLoading(true);(async()=>{const [{data:merchantRows,error},{data:categoryRows}]=await Promise.all([",
-    "setCatalogLoading(true);setCatalogDone(false);(async()=>{const [{data:merchantRows,error},{data:categoryRows},prRes0]=await Promise.all([")
-rep(".eq('is_active',true).order('sort_order')]);if(error){notify(",
-    ".eq('is_active',true).order('sort_order'),supabase!.from('products').select('id,merchant_id,name,description,price,unit,emoji,category_id,image_url,is_available,lead_time_minutes').order('name')]);if(error){notify(")
-rep("if(!ids.length){setProducts([]);return;}let prRes:any=await supabase!.from('products').select('id,merchant_id,name,description,price,unit,emoji,category_id,image_url,is_available,lead_time_minutes').in('merchant_id',ids).order('name');if(prRes.error)prRes=await supabase!.from('products').select('id,merchant_id,name,description,price,unit,emoji,category_id,image_url,is_available').in('merchant_id',ids).order('name');const productRows:any[]|null=prRes.data,productError=prRes.error;",
-    "if(!ids.length){setProducts([]);return;}let prRes:any=prRes0;if(prRes.error)prRes=await supabase!.from('products').select('id,merchant_id,name,description,price,unit,emoji,category_id,image_url,is_available').in('merchant_id',ids).order('name');const idSet=new Set(ids);const productRows:any[]|null=prRes.data?(prRes.data as any[]).filter((p:any)=>idSet.has(p.merchant_id)):prRes.data,productError=prRes.error;")
-rep(".finally(()=>{if(alive)setCatalogLoading(false)});return()=>{alive=false}},[signedInPhone]);",
-    ".finally(()=>{if(alive){setCatalogLoading(false);setCatalogDone(true)}});return()=>{alive=false}},[signedInPhone]);")
-
-# 7. popular products and home sections: no longer wait for stores, and report done
-rep(".then(({data,error}:any)=>{if(live&&!error&&Array.isArray(data))setTopCounts(data.map((r:any)=>({id:String(r.product_id),n:Number(r.orders_count||0)})))},()=>{});return()=>{live=false}},[signedInPhone,stores.length]);",
-    ".then(({data,error}:any)=>{if(live&&!error&&Array.isArray(data))setTopCounts(data.map((r:any)=>({id:String(r.product_id),n:Number(r.orders_count||0)})));if(live)setTopDone(true)},()=>{if(live)setTopDone(true)});return()=>{live=false}},[signedInPhone]);")
-rep(".then(({data,error}:any)=>{if(live&&!error&&data&&data.length)setHomeSections(data)})};load();",
-    ".then(({data,error}:any)=>{if(live&&!error&&data&&data.length)setHomeSections(data);if(live)setSectionsDone(true)},()=>{if(live)setSectionsDone(true)})};load();")
-
-# 7b. an older always-mounted splash instance must go (the new one is controlled by splashDone)
-rep("<SareePullToRefresh/><SareeSplash/><LocationSystem/>", "<SareePullToRefresh/><LocationSystem/>")
-# 7c. (327) side menu: same look as the rest of the app (lime icon tiles, chevrons, clear logout)
-rep("""{modal==='menu'&&<div className="overlay" onClick={()=>setModal('')}><div className="dialog" onClick={e=>e.stopPropagation()}>""", """{modal==='menu'&&<div className="overlay" onClick={()=>setModal('')}><div className="dialog saree-drawer" onClick={e=>e.stopPropagation()}>""")
-# 7d. (328) driver: open route in maps + call customer
-rep("const SAREE_LOGO_WHITE_SRC = 'brand/sari3-lockup-white.png';\n", """const SAREE_LOGO_WHITE_SRC = 'brand/sari3-lockup-white.png';
-function sareeRouteUrl(o:{address:string;deliveryMapUrl?:string}){
- const m=String(o.deliveryMapUrl||'').match(/mlat=(-?[\\d.]+)&mlon=(-?[\\d.]+)/);
- if(m)return 'https://www.google.com/maps/dir/?api=1&destination='+m[1]+','+m[2];
- const t=String(o.address||'');const i=t.indexOf('تسليم:');
- const dest=(i>=0?t.slice(i+6):t).trim()+' ملوى المنيا';
- return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest);
-}
-""")
-rep("""{filter==='driver'&&o.courierId&&o.status==='في الطريق'&&<button className="primary small" onClick={()=>void updateServerOrder(o,'تم التسليم')}>تأكيد التسليم</button>}""", """{filter==='driver'&&o.courierId&&o.status==='في الطريق'&&<button className="primary small" onClick={()=>void updateServerOrder(o,'تم التسليم')}>تأكيد التسليم</button>}{filter==='driver'&&(o.address||o.deliveryMapUrl)&&<a className="saree-drv-btn" href={sareeRouteUrl(o)} target="_blank" rel="noreferrer">افتح الطريق في الخرائط</a>}{filter==='driver'&&o.courierId&&o.phone&&<a className="saree-drv-btn call" href={'tel:'+String(o.phone).replace(/[^+\\d]/g,'')}>اتصل بالعميل</a>}""")
-
-# 7e. (328) repeat order: skip unavailable items, respect closed stores
-rep("""const reorder=(o:Order)=>{if(!o.lines.length){notify('لا يمكن إعادة هذا الطلب تلقائيًا');return;}if(cartStore&&cartStore!==o.lines[0].storeId){notify('السلة تقبل الطلب من متجر واحد. أفرغ السلة أولًا.');return;}setCart(o.lines.map(l=>({productId:l.productId,storeId:l.storeId,qty:l.qty,options:l.options||[],...(l.note?{note:l.note}:{})})));setTab('cart');notify('تمت إعادة أصناف الطلب إلى السلة')};""", """const reorder=(o:Order)=>{if(!o.lines.length){notify('لا يمكن إعادة هذا الطلب تلقائيًا');return;}if(cartStore&&cartStore!==o.lines[0].storeId){notify('السلة تقبل الطلب من متجر واحد. أفرغ السلة أولًا.');return;}if(isClosed(o.lines[0].storeId)){notify('المتجر مغلق الآن');return;}const okLines=o.lines.filter(l=>products.some(p=>p.id===l.productId&&p.available));if(!okLines.length){notify('أصناف هذا الطلب غير متاحة حاليًا');return;}setCart(okLines.map(l=>({productId:l.productId,storeId:l.storeId,qty:l.qty,options:l.options||[],...(l.note?{note:l.note}:{})})));setTab('cart');notify(okLines.length<o.lines.length?'أضفنا الأصناف المتاحة فقط، بعض الأصناف غير متاحة الآن':'تمت إعادة أصناف الطلب إلى السلة')};""")
-# 7f. (328) offline / load-failure strip with a retry button
-rep("[splashDone,setSplashDone]=useState(false);", "[splashDone,setSplashDone]=useState(false),[online,setOnline]=useState(()=>typeof navigator==='undefined'||navigator.onLine!==false),[catalogFailed,setCatalogFailed]=useState(false);")
-rep(" useEffect(()=>{const a=window.setTimeout(()=>setSplashMin(true)", " useEffect(()=>{const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[]);\n useEffect(()=>{const a=window.setTimeout(()=>setSplashMin(true)")
-rep("setCatalogLoading(true);setCatalogDone(false);", "setCatalogLoading(true);setCatalogDone(false);setCatalogFailed(false);")
-rep("if(error){notify('تعذر تحميل المتاجر من الخادم. '+sareeErr(error));return;}", "if(error){setCatalogFailed(true);notify('تعذر تحميل المتاجر من الخادم. '+sareeErr(error));return;}")
-rep("if(productError){notify('تعذر تحميل المنتجات: '+productError.message);return;}", "if(productError){setCatalogFailed(true);notify('تعذر تحميل المنتجات: '+productError.message);return;}")
-rep("{accountBlocked&&<div className=\"blocked-strip\">", "{(!online||catalogFailed)&&<div className=\"saree-net-strip\" role=\"alert\"><span>{!online?'لا يوجد اتصال بالإنترنت':'تعذر تحميل البيانات'}</span><button type=\"button\" onClick={()=>window.location.reload()}>حاول تاني</button></div>}{accountBlocked&&<div className=\"blocked-strip\">")
-# 8. render splash; skeleton only without cached data
-rep(" <header>{tabHistory.length||selectedStore||", " {!splashDone&&<SareeSplash/>}\n <header>{tabHistory.length||selectedStore||")
-rep("{catalogLoading&&<div className=\"saree-catalog-skeleton\"", "{catalogLoading&&!stores.length&&<div className=\"saree-catalog-skeleton\"")
-wr('src/App.tsx', s)
-
-# 9. (325) splash plays the full animation (about 4 seconds) and stays until data is ready
-c = rd('src/style.css')
-assert '/* launch-325 */' not in c
-c += """
-/* launch-325 */
-.saree-splash{animation:none}
-.sp3-ring{animation:sp3-ring 1.2s cubic-bezier(.2,.8,.2,1) both}
-.sp3-art{animation:sp3-ride 1.65s cubic-bezier(.16,.9,.3,1) .2s both}
-.sp3-word{animation:sp3-word .85s cubic-bezier(.2,.8,.2,1) 1.05s both}
-.saree-splash-tag{animation:sp3-word .75s ease 1.65s both}
-"""
-c += """
-/* drawer-327 */
-.saree-drawer{padding:22px 16px 14px !important;border-radius:28px !important;text-align:right}
-.saree-drawer h2{font-size:22px !important;font-weight:900 !important;color:#141B0D;margin:4px 6px 16px !important}
-.saree-drawer .close{position:absolute;left:16px;top:16px;width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#F3F4F1;color:#141B0D}
-.saree-drawer .close svg{width:18px;height:18px}
-.saree-drawer .drawer-tools{background:none;border:0;border-bottom:1px solid #F0F2EC;border-radius:0;padding:6px 4px 4px;margin:0 0 4px}
-.saree-drawer .drawer-account{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
-.saree-drawer .drawer-account b{font-size:15px;font-weight:900;color:#141B0D;direction:ltr}
-.saree-drawer .drawer-account .outline,.saree-drawer .drawer-account .login-btn{border:0 !important;border-radius:999px !important;padding:9px 16px !important;font-size:12.5px;font-weight:800;background:#FDECEA !important;color:#D24A43 !important;white-space:nowrap}
-.saree-drawer .drawer-account .login-btn{background:#6FCB00 !important;color:#fff !important}
-.saree-drawer .drawer-role{font-size:11.5px;color:#6D7466;margin:0 2px 8px}
-.saree-drawer .menu-link{display:flex;align-items:center;gap:12px;padding:10px 6px !important;border-radius:14px;font-size:14px !important;font-weight:800 !important;color:#141B0D}
-.saree-drawer .menu-link svg{box-sizing:content-box;width:20px !important;height:20px !important;padding:9px;border-radius:12px;background:#F1FAD3;color:#4A8F00;stroke-width:1.9 !important;flex:none}
-.saree-drawer .menu-link::after{content:"";margin-inline-start:auto;width:7px;height:7px;border-left:2px solid #B9BFB2;border-bottom:2px solid #B9BFB2;transform:rotate(45deg);flex:none;margin-inline-end:6px}
-.saree-drawer .menu-link:hover,.saree-drawer .menu-link:active{background:#F3F4F1}
-.saree-drawer .drawer-tools .menu-link{padding-left:2px !important;padding-right:2px !important}
-.saree-drawer>.menu-link{border-top:1px solid #F0F2EC;border-radius:0}
-.saree-drawer>.menu-link:first-of-type{border-top:0}
-.dark .saree-drawer h2,.dark .saree-drawer .menu-link,.dark .saree-drawer .drawer-account b{color:#F3F6EC}
-.dark .saree-drawer .drawer-tools{border-bottom-color:#2E3724}
-.dark .saree-drawer .menu-link svg{background:#26301A;color:#9BDD3A}
-.dark .saree-drawer .close{background:#26301A;color:#F3F6EC}
-.dark .saree-drawer>.menu-link{border-top-color:#2E3724}
-/* driver-328 */
-.saree-drv-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:14px;border:1.5px solid #6FCB00;background:#fff;color:#3E7A00;font-size:13px;font-weight:800;text-decoration:none}
-.saree-drv-btn.call{background:#6FCB00;color:#fff}
-.order-actions{flex-wrap:wrap}
-/* net-328 */
-.saree-net-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 16px;padding:10px 14px;border-radius:14px;background:#FDECEA;color:#D24A43;font-size:13px;font-weight:800}
-.saree-net-strip button{border:0;border-radius:999px;padding:8px 16px;background:#6FCB00;color:#fff;font-size:12.5px;font-weight:800}
-/* sheets-326: sheets must scroll on small phones */
-.overlay .dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom,0px));overflow-y:auto !important;-webkit-overflow-scrolling:touch}
-#root .saree-login,.saree-login{overflow-x:hidden;overflow-y:auto !important}
-.saree-login-overlay{padding-top:max(16px,min(8vh,40px)) !important;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
-.saree-login-overlay .saree-login{max-height:calc(100dvh - max(16px,min(8vh,40px)) - max(12px,env(safe-area-inset-bottom,0px)) - 8px)}
-.saree-login{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px)) !important}
-.saree-tracking-sheet{overflow-y:auto !important}
-@media (max-height:700px){
- .saree-login .saree-login-hero img{height:96px !important}
- .saree-login .saree-login-hero{padding:12px 14px 10px !important;margin-bottom:10px !important}
- .saree-login .saree-login-hero .saree-login-brand{font-size:28px !important}
- .saree-login .saree-login-field{min-height:48px !important}
-}
-"""
-wr('src/style.css', c)
-
-TSX = r'''import { useMemo, useState } from 'react';
-
-type Line = { productName?: string; qty: number; lineTotal?: number; unitPrice?: number };
-export type ReportRow = { id: string; number: string; storeName: string; status: string; total: number; delivery: number; createdAt: string; payment: string; lines: Line[] };
-
-const DAY = 86400000;
-const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const egp = (n: number) => `${Math.round(n).toLocaleString('ar-EG')} ج.م`;
-const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-
-export default function SareeReport({ rows, title, fileName, admin, notify }: { rows: ReportRow[]; title: string; fileName: string; admin?: boolean; notify: (s: string) => void }) {
-  const [days, setDays] = useState(7);
-  const [csvText, setCsvText] = useState('');
-  const d = useMemo(() => {
-    const today = dayStart(new Date());
-    const from = days === 0 ? 0 : today - (days - 1) * DAY;
-    const inRange = rows.filter(r => new Date(r.createdAt).getTime() >= from);
-    const done = inRange.filter(r => r.status === 'تم التسليم');
-    const cancelled = inRange.filter(r => r.status === 'ملغي').length;
-    const running = inRange.length - done.length - cancelled;
-    const sales = done.reduce((a, r) => a + r.total, 0);
-    const n = days === 0 ? 30 : days;
-    const bars = Array.from({ length: n }, (_, k) => {
-      const t = today - (n - 1 - k) * DAY;
-      const day = done.filter(r => { const x = new Date(r.createdAt).getTime(); return x >= t && x < t + DAY; });
-      const dt = new Date(t);
-      return { total: day.reduce((a, r) => a + r.total, 0), count: day.length, label: n <= 7 ? dt.toLocaleDateString('ar-EG', { weekday: 'short' }) : dt.toLocaleDateString('ar-EG', { day: 'numeric' }) };
-    });
-    const prod = new Map<string, { qty: number; sum: number }>();
-    done.forEach(r => r.lines.forEach(l => { const k = l.productName || 'صنف'; const p = prod.get(k) || { qty: 0, sum: 0 }; p.qty += l.qty; p.sum += l.lineTotal ?? (l.unitPrice || 0) * l.qty; prod.set(k, p); }));
-    const topProducts = [...prod.entries()].sort((a, b) => b[1].qty - a[1].qty).slice(0, 5);
-    const st = new Map<string, number>();
-    done.forEach(r => st.set(r.storeName, (st.get(r.storeName) || 0) + r.total));
-    const topStores = [...st.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
-    return { inRange, done, cancelled, running, sales, bars, topProducts, topStores, max: Math.max(1, ...bars.map(b => b.total)) };
-  }, [rows, days]);
-
-  const exportCsv = async () => {
-    const head = ['رقم الطلب', 'التاريخ', 'المتجر', 'الحالة', 'قيمة المنتجات', 'التوصيل', 'الدفع'];
-    const body = d.inRange.map(r => [r.number, new Date(r.createdAt).toLocaleString('en-GB'), r.storeName, r.status, r.total, r.delivery, r.payment].map(csvCell).join(','));
-    const csv = '\ufeff' + [head.map(csvCell).join(','), ...body].join('\n');
-    try {
-      if ((navigator as any).share) { await (navigator as any).share({ title: fileName, text: csv }); return; }
-    } catch (e: any) { if (e?.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(csv); notify('تم نسخ التقرير. الصقه في أي ملاحظة أو واتساب'); return; } catch { /* fall through */ }
-    setCsvText(csv);
-  };
-
-  const chips: [number, string][] = [[7, '٧ أيام'], [30, '٣٠ يوم'], [0, 'الكل']];
-  return (
-    <section className="saree-report">
-      <div className="saree-report-head">
-        <h2>{title}</h2>
-        <div className="saree-report-chips">{chips.map(([v, l]) => <button key={v} className={days === v ? 'on' : ''} onClick={() => setDays(v)}>{l}</button>)}</div>
-      </div>
-      <div className="saree-report-kpis">
-        <div><b className="lime">{egp(d.sales)}</b><small>المبيعات</small></div>
-        <div><b>{d.done.length.toLocaleString('ar-EG')}</b><small>طلب مسلّم</small></div>
-        <div><b>{d.done.length ? egp(d.sales / d.done.length) : '٠'}</b><small>متوسط الطلب</small></div>
-        <div><b>{d.running.toLocaleString('ar-EG')} / {d.cancelled.toLocaleString('ar-EG')}</b><small>جارٍ / ملغي</small></div>
-      </div>
-      <div className="saree-report-bars" role="img" aria-label="المبيعات حسب اليوم">
-        {d.bars.map((b, i) => <div className="bar" key={i} title={`${egp(b.total)} · ${b.count}`}><i style={{ height: `${Math.max(b.total ? 8 : 3, (b.total / d.max) * 100)}%` }} /><small>{b.label}</small></div>)}
-      </div>
-      {d.topProducts.length > 0 && <div className="saree-report-list"><h3>الأكثر مبيعًا</h3>{d.topProducts.map(([n, p]) => <div key={n}><span>{n}</span><small>{p.qty.toLocaleString('ar-EG')} قطعة</small><b>{egp(p.sum)}</b></div>)}</div>}
-      {admin && d.topStores.length > 0 && <div className="saree-report-list"><h3>أعلى المتاجر</h3>{d.topStores.map(([n, v]) => <div key={n}><span>{n}</span><b>{egp(v)}</b></div>)}</div>}
-      {!d.inRange.length && <p className="saree-report-empty">لا توجد طلبات في الفترة دي.</p>}
-      <button className="saree-report-export" onClick={() => void exportCsv()} disabled={!d.inRange.length}>تصدير التقرير (CSV)</button>
-      {csvText && <textarea className="saree-report-csv" readOnly value={csvText} onFocus={e => e.currentTarget.select()} />}
-      <small className="saree-report-note">الأرقام من آخر الطلبات المحمّلة في التطبيق (حتى ١٠٠ طلب). المبيعات = قيمة المنتجات للطلبات المسلّمة بدون التوصيل.</small>
-    </section>
-  );
-}
-'''
-# ===== stage 2 (329): notifications, ratings, hours, reports, forgot-password =====
-s = rd('src/App.tsx')
-wr('src/SareeReport.tsx', TSX)
-
-rep("import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile';",
-    "import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile'; import SareeReport from './SareeReport';")
-
-# helpers (module level)
-rep("function SareePullToRefresh(){", r"""const SARI3_SUPPORT_PHONE:string='+201555521413';
-const sareeBeep=()=>{try{const A:any=(window as any).AudioContext||(window as any).webkitAudioContext;if(!A)return;const c=new A();const t=c.currentTime;[[880,0],[1175,.16]].forEach(([f,d]:any)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.28);o.connect(g);g.connect(c.destination);o.start(t+d);o.stop(t+d+.3)});window.setTimeout(()=>{try{c.close()}catch{}},900);if(navigator.vibrate)navigator.vibrate([120,60,120])}catch{}};
-const sareeRt=(r:any)=>Number(r)>0?Number(r).toFixed(1):'جديد';
-const sareeCairoHM=()=>{try{return new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())}catch{return ''}};
-const sareeInHours=(h:any)=>{if(!h||!h.auto)return true;const n=sareeCairoHM();if(!n)return true;const f=String(h.open_from||'09:00').slice(0,5),t=String(h.open_to||'23:00').slice(0,5);return f<=t?(n>=f&&n<=t):(n>=f||n<=t)};
-function SareePullToRefresh(){""")
-
-# state
-rep("[catalogFailed,setCatalogFailed]=useState(false);",
-    "[catalogFailed,setCatalogFailed]=useState(false);const [notifs,setNotifs]=useState<any[]>([]),[notifFresh,setNotifFresh]=useState<string[]>([]),[ratings,setRatings]=useState<Record<string,{avg:number;n:number}>>({}),[hours,setHours]=useState<Record<string,any>>({}),[ratedOrders,setRatedOrders]=useState<string[]>([]),[rateOrder,setRateOrder]=useState<Order|null>(null),[rateStars,setRateStars]=useState(0),[rateComment,setRateComment]=useState(''),[hoursDraft,setHoursDraft]=useState({auto:false,from:'09:00',to:'23:00'}),[clock,setClock]=useState(0);")
-
-# effects + functions
-rep(" const count=cart.reduce", r""" useEffect(()=>{const t=window.setInterval(()=>setClock(v=>v+1),60000);return()=>window.clearInterval(t)},[]);
- useEffect(()=>{if(!backendReady||!supabase||!currentUserId){setNotifs([]);return;}let live=true;const sb=supabase;const pull=async()=>{const {data}=await sb.from('saree_notifications').select('id,title,body,order_id,read_at,created_at').order('created_at',{ascending:false}).limit(40);if(!live||!Array.isArray(data))return;setNotifs(prev=>{const seen=new Set(prev.map((x:any)=>x.id));const fresh=data.filter((x:any)=>!seen.has(x.id)&&!x.read_at);if(prev.length&&fresh.length){sareeBeep();notify(fresh[0].title)}return data})};void pull();const ch=sb.channel('saree3-notifs-'+currentUserId).on('postgres_changes',{event:'INSERT',schema:'public',table:'saree_notifications',filter:'user_id=eq.'+currentUserId},(p:any)=>{if(!live)return;const n=p.new;if(!n)return;setNotifs(prev=>prev.some((x:any)=>x.id===n.id)?prev:[n,...prev].slice(0,40));sareeBeep();notify(n.title);void refreshOrders()}).subscribe();const timer=window.setInterval(()=>{void pull()},60000);return()=>{live=false;window.clearInterval(timer);void sb.removeChannel(ch)}},[currentUserId,signedInPhone]);
- const unreadCount=notifs.filter((x:any)=>!x.read_at).length;
- const openNotifs=()=>{if(!backendReady||!supabase||!currentUserId){notify('سجّل دخولك عشان تشوف الإشعارات');return;}setNotifFresh(notifs.filter((x:any)=>!x.read_at).map((x:any)=>x.id));setModal('notifs');if(unreadCount){setNotifs(v=>v.map((x:any)=>x.read_at?x:{...x,read_at:new Date().toISOString()}));void supabase.rpc('saree_mark_notifications_read')}};
- const loadRatings=async()=>{if(!backendReady||!supabase)return;const {data,error}=await supabase.rpc('saree_merchant_ratings');if(error||!Array.isArray(data))return;const m:Record<string,{avg:number;n:number}>={};data.forEach((r:any)=>{m[String(r.merchant_id)]={avg:Number(r.avg_rating),n:Number(r.rating_count)}});setRatings(m)};
- useEffect(()=>{void loadRatings()},[signedInPhone,stores.length]);
- useEffect(()=>{if(!backendReady||!supabase||!currentUserId){setRatedOrders([]);return;}let live=true;void supabase.from('saree_reviews').select('order_id').then(({data}:any)=>{if(live&&Array.isArray(data))setRatedOrders(data.map((x:any)=>String(x.order_id)))});return()=>{live=false}},[currentUserId,signedInPhone]);
- useEffect(()=>{if(!backendReady||!supabase)return;let live=true;void supabase.from('saree_merchant_hours').select('merchant_id,auto,open_from,open_to').then(({data}:any)=>{if(!live||!Array.isArray(data))return;const m:Record<string,any>={};data.forEach((r:any)=>{m[String(r.merchant_id)]=r});setHours(m)});return()=>{live=false}},[signedInPhone,stores.length]);
- useEffect(()=>{const h=hours[merchantStoreRows[0]?.id];if(h)setHoursDraft({auto:!!h.auto,from:String(h.open_from||'09:00').slice(0,5),to:String(h.open_to||'23:00').slice(0,5)})},[hours,merchantStoreRows.length]);
- const storeRating=(id:string,fallback?:any)=>sareeRt(ratings[id]?.avg??(backendReady?0:fallback));
- const sOpen=(x:any)=>!!x?.open&&(void clock,sareeInHours(hours[x.id]));
- const submitRating=async()=>{if(!rateOrder||!supabase)return;if(rateStars<1){notify('اختار عدد النجوم الأول');return;}const {error}=await supabase.rpc('saree_rate_order',{p_order_id:rateOrder.id,p_merchant_rating:rateStars,p_courier_rating:null,p_comment:rateComment.trim()||null});if(error){notify('تعذر إرسال التقييم: '+sareeErr(error));return;}setRatedOrders(v=>[...v,rateOrder.id]);setModal('');setRateOrder(null);notify('شكرًا على تقييمك');void loadRatings()};
- const saveHours=async(id:string)=>{if(!backendReady||!supabase){notify('ساعات العمل بتتحفظ مع الخادم فقط');return;}const {error}=await supabase.rpc('saree_set_merchant_hours',{p_merchant_id:id,p_auto:hoursDraft.auto,p_from:hoursDraft.from,p_to:hoursDraft.to});if(error){notify('تعذر حفظ المواعيد: '+sareeErr(error));return;}setHours(v=>({...v,[id]:{merchant_id:id,auto:hoursDraft.auto,open_from:hoursDraft.from,open_to:hoursDraft.to}}));notify('تم حفظ مواعيد العمل')};
- const count=cart.reduce""")
-
-# isClosed / open flags honour working hours
-rep("const isClosed=(id:string)=>stores.find(x=>x.id===id)?.open===false;", "const isClosed=(id:string)=>stores.find(x=>x.id===id)?.open===false||!sareeInHours(hours[id]);")
-rep("const okP=(p:Product)=>p.available&&stores.find(x=>x.id===p.storeId)?.open===true;", "const okP=(p:Product)=>p.available&&stores.find(x=>x.id===p.storeId)?.open===true&&sareeInHours(hours[p.storeId]);")
-assert s.count("{s.open?'oc-open':'oc-closed'}")==2
-s=s.replace("{s.open?'oc-open':'oc-closed'}","{sOpen(s)?'oc-open':'oc-closed'}")
-assert s.count("{s.open?'● مفتوح الآن':'● مغلق الآن'}")==2
-s=s.replace("{s.open?'● مفتوح الآن':'● مغلق الآن'}","{sOpen(s)?'● مفتوح الآن':'● مغلق الآن'}")
-assert s.count("(s.open?'is-open':'is-closed')")==2
-s=s.replace("(s.open?'is-open':'is-closed')","(sOpen(s)?'is-open':'is-closed')")
-assert s.count("{s.open?'مفتوح الآن':'مغلق الآن'}")==2
-s=s.replace("{s.open?'مفتوح الآن':'مغلق الآن'}","{sOpen(s)?'مفتوح الآن':'مغلق الآن'}")
-rep("{stores.find(s=>s.id===selectedStore)?.open?'مفتوح الآن':'مغلق الآن'}", "{sOpen(stores.find(s=>s.id===selectedStore))?'مفتوح الآن':'مغلق الآن'}")
-
-# real ratings (no fake 4.7)
-rep("★ {stores.find(s=>s.id===selectedStore)?.rating}", "★ {storeRating(selectedStore||'',stores.find(s=>s.id===selectedStore)?.rating)}")
-assert s.count("<span>★ {s.rating}</span>")==2
-s=s.replace("<span>★ {s.rating}</span>","<span>★ {storeRating(s.id,s.rating)}</span>")
-rep("★ {stores.find(s=>s.id===optionProduct.storeId)?.rating} ·", "★ {storeRating(optionProduct.storeId,stores.find(s=>s.id===optionProduct.storeId)?.rating)} ·")
-rep("const rating=stores.find(x=>x.id===m0?.id)?.rating||'4.7';", "const rating=storeRating(m0?.id||'',stores.find(x=>x.id===m0?.id)?.rating);")
-rep("<small><Star size={12} className=\"saree-star\"/> ٤٫٩ · دراجة نارية</small>", "<small>دراجة نارية</small>")
-
-# rate button on past orders
-rep("<button className=\"saree-order-reorder\" onClick={()=>reorder(o)}>إعادة الطلب</button>}",
-    "<><button className=\"saree-order-reorder\" onClick={()=>reorder(o)}>إعادة الطلب</button>{backendReady&&o.status==='تم التسليم'&&o.kind==='طلب متجر'&&!ratedOrders.includes(o.id)&&<button className=\"saree-order-reorder rate\" onClick={()=>{setRateOrder(o);setRateStars(0);setRateComment('');setModal('rate')}}>قيّم الطلب</button>}</>}")
-
-# bell
-rep("<button className=\"icon-btn\" aria-label=\"الإشعارات\" onClick={()=>notify('الإشعارات الفعلية تحتاج ربط FCM وخادم الإرسال')}><Bell/></button>",
-    "<button className=\"icon-btn saree-bell\" aria-label=\"الإشعارات\" onClick={openNotifs}><Bell/>{unreadCount>0&&<i className=\"saree-bell-dot\">{unreadCount>9?'9+':unreadCount}</i>}</button>")
-
-# modals: notifications, rating, forgot password
-rep("{modal==='product-options'&&optionProduct&&", r"""{modal==='notifs'&&<div className="overlay saree-item-overlay" onClick={()=>setModal('')}><div className="dialog saree-item-sheet saree-notif-sheet" onClick={e=>e.stopPropagation()}><div className="s2-head"><h2>الإشعارات</h2><button className="saree-circle-btn" aria-label="إغلاق" onClick={()=>setModal('')}><X size={16}/></button></div>{!notifs.length&&<div className="saree-empty-card">لا توجد إشعارات حتى الآن.</div>}{notifs.map((n:any)=><div className={'saree-notif'+(notifFresh.includes(n.id)?' fresh':'')} key={n.id}><span className="saree-notif-ico"><Bell size={18}/></span><div className="saree-notif-txt"><b>{n.title}</b><p>{n.body}</p><small>{new Date(n.created_at).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></div>{notifFresh.includes(n.id)&&<i className="saree-notif-dot" aria-label="جديد"/>}</div>)}<small className="saree-notif-note">الإشعارات بتوصلك والتطبيق مفتوح.</small></div></div>}
- {modal==='rate'&&rateOrder&&<div className="overlay saree-item-overlay" onClick={()=>setModal('')}><div className="dialog saree-item-sheet saree-rate-sheet" onClick={e=>e.stopPropagation()}><div className="s2-head"><h2>قيّم {rateOrder.storeName}</h2><button className="saree-circle-btn" aria-label="إغلاق" onClick={()=>setModal('')}><X size={16}/></button></div><div className="saree-rate-stars" role="radiogroup" aria-label="التقييم">{[1,2,3,4,5].map(n=><button key={n} type="button" role="radio" aria-checked={rateStars===n} aria-label={n+' نجوم'} className={n<=rateStars?'on':''} onClick={()=>setRateStars(n)}>★</button>)}</div><textarea className="saree-rate-comment" rows={3} maxLength={500} placeholder="اكتب رأيك (اختياري)" value={rateComment} onChange={e=>setRateComment(e.target.value)}/><button className="s2-btn lime" onClick={()=>void submitRating()}>إرسال التقييم</button></div></div>}
- {modal==='forgot'&&<div className="overlay saree-item-overlay" onClick={()=>setModal('')}><div className="dialog saree-item-sheet saree-forgot-sheet" onClick={e=>e.stopPropagation()}><div className="s2-head"><h2>نسيت كلمة السر؟</h2><button className="saree-circle-btn" aria-label="إغلاق" onClick={()=>setModal('')}><X size={16}/></button></div><p>مفيش استرجاع تلقائي دلوقتي. كلّم إدارة سريع وابعتلهم رقم موبايلك المسجل، وهيعيدوا لك كلمة سر جديدة.</p>{SARI3_SUPPORT_PHONE&&<div className="saree-forgot-actions"><a className="s2-btn lime" href={'https://wa.me/'+SARI3_SUPPORT_PHONE.replace(/[^\d]/g,'')+'?text='+encodeURIComponent('نسيت كلمة السر في تطبيق سريع. رقمي المسجل: '+(authPhone||''))} target="_blank" rel="noopener noreferrer">كلّم الإدارة على واتساب</a><a className="s2-btn ghost" href={'tel:'+SARI3_SUPPORT_PHONE.replace(/[^+\d]/g,'')}>اتصل بالإدارة</a></div>}<button className="s2-btn ghost" onClick={()=>setModal('login')}>رجوع لتسجيل الدخول</button></div></div>}
- {modal==='product-options'&&optionProduct&&""")
-
-# forgot link in login sheet
-rep("<div className=\"saree-login-or\">", "{authMode==='login'&&<button type=\"button\" className=\"saree-login-forgot\" onClick={()=>setModal('forgot')}>نسيت كلمة السر؟</button>}\n <div className=\"saree-login-or\">")
-
-# merchant: hours + report ; admin: report
-rep("<details className=\"saree-merchant-sales\">", r"""<details className="saree-merchant-sales"><summary>مواعيد العمل</summary><div className="saree-hours"><div className="saree-hours-row"><button className={hoursDraft.auto?'saree-switch on':'saree-switch'} aria-pressed={hoursDraft.auto} aria-label="فتح وقفل تلقائي" onClick={()=>setHoursDraft(v=>({...v,auto:!v.auto}))}><i/></button><div><b>فتح وقفل تلقائي</b><small>المتجر يقفل لوحده برا المواعيد (بتوقيت القاهرة)</small></div></div><div className="saree-hours-times"><label>من<input type="time" value={hoursDraft.from} onChange={e=>setHoursDraft(v=>({...v,from:e.target.value}))}/></label><label>إلى<input type="time" value={hoursDraft.to} onChange={e=>setHoursDraft(v=>({...v,to:e.target.value}))}/></label></div><button className="s2-btn lime" onClick={()=>void saveHours(m0.id)}>حفظ المواعيد</button></div></details>
-  <SareeReport rows={orders.filter(o=>merchantIds.includes(o.storeId||''))} title="تقرير المبيعات" fileName="sari3-merchant-report" notify={notify}/>
-  <details className="saree-merchant-sales">""")
-rep("<section className=\"panel\"><h2>ملخص التشغيل</h2>", "<SareeReport admin rows={orders} title=\"تقارير الإدارة\" fileName=\"sari3-admin-report\" notify={notify}/><section className=\"panel\"><h2>ملخص التشغيل</h2>")
-
-# checkout: tell the customer why the order did not go (toast was hidden behind the sheet) and open the address editor
-rep("notify('أكمل الاسم ورقم الهاتف والعنوان قبل تأكيد الطلب');return;}", "notify('أكمل الاسم ورقم الهاتف والعنوان قبل تأكيد الطلب');if(backendReady&&!address.street.trim())window.dispatchEvent(new Event('saree3:open-address'));return;}")
-# order errors: show the real server message (it was an object, so the app said "unknown error")
-rep("notify('لم يتم إرسال الطلب: '+(e instanceof Error?e.message:'خطأ غير معروف'));", "notify('لم يتم إرسال الطلب: '+([(e as any)?.message,(e as any)?.details,(e as any)?.hint,(e as any)?.code].filter(Boolean).join(' | ')||'خطأ غير معروف'));")
-# address save: a 201 with an empty body is a success (return=minimal), do not call response.json() on it
-L = rd('src/LocationSystem.tsx')
-oldj = "return response.status===204?null:response.json();"
-assert L.count(oldj) == 1
-L = L.replace(oldj, "const txt=await response.text();return txt?JSON.parse(txt):null;")
-wr('src/LocationSystem.tsx', L)
-# store logo fallback: restaurant icon was the word 'restaurant', not an emoji
-rep("restaurant:{label:'مطاعم',icon:'restaurant'}", "restaurant:{label:'مطاعم',icon:'🍴'}")
-# tracking card: no made-up captain before a driver accepts
-rep("<div className=\"saree-captain\"><span className=\"saree-captain-avatar\">{(trackingOrder.driver||'ك').trim().slice(0,1)}</span>", "{(orders.find(x=>x.id===trackingOrder.id)?.courierId||trackingOrder.courierId)?<div className=\"saree-captain\"><span className=\"saree-captain-avatar\">{(trackingOrder.driver||'ك').trim().slice(0,1)}</span>")
-rep("aria-label=\"محادثة\"><MessageCircle size={17}/></button></div></div></div></div>}", "aria-label=\"محادثة\"><MessageCircle size={17}/></button></div>:<div className=\"saree-captain\"><span className=\"saree-captain-avatar\"><Clock3 size={18}/></span><div className=\"saree-captain-info\"><b>بندوّر لك على كابتن</b><small>هيظهر هنا أول ما كابتن يقبل طلبك</small></div></div>}</div></div></div>}")
-# driver home: fake 4.9 rating
-rep('<div className="saree-mstat"><b>4.9</b><small>تقييمك</small></div>','<div className="saree-mstat"><b>جديد</b><small>تقييمك</small></div>')
-# order: make sure the chosen address exists on THIS account before ordering
-rep("if(profileError)throw profileError;const {data,error}=await supabase.rpc('create_shifa_order',{p_merchant_id:cartStore,p_address_id:address.id,", "if(profileError)throw profileError;const addrId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(address.id||'')?address.id:crypto.randomUUID();const {error:addrErr}=await supabase.from('customer_addresses').upsert({id:addrId,customer_id:user.id,label:address.name||'المنزل',area:address.area,street:address.street,address_text:[address.area,address.street,address.landmark,address.unit].filter(Boolean).join(' - '),landmark:address.landmark||null,unit_details:address.unit||null,latitude:address.lat,longitude:address.lng,is_default:false},{onConflict:'id'});if(addrErr)throw addrErr;const {data,error}=await supabase.rpc('create_shifa_order',{p_merchant_id:cartStore,p_address_id:addrId,")
-# address id copied from another account (localStorage) hits RLS on upsert: only reuse an id this account already owns
-L = rd('src/LocationSystem.tsx')
-o1="const item={...current,id:validUuid(current.id)?current.id:crypto.randomUUID()};"
-assert L.count(o1)==1
-L = L.replace(o1, "let ownId='';if(validUuid(current.id)){try{const mine=await dbRequest('customer_addresses?select=id&id=eq.'+current.id);if(Array.isArray(mine)&&mine.length)ownId=current.id}catch{}}const item={...current,id:ownId||crypto.randomUUID()};")
-wr('src/LocationSystem.tsx', L)
-rep("const addrId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(address.id||'')?address.id:crypto.randomUUID();", "const {data:ownAddr}=await supabase.from('customer_addresses').select('id').eq('id',address.id||'00000000-0000-0000-0000-000000000000').maybeSingle();const addrId=ownAddr?.id||crypto.randomUUID();")
-# driver approval: through the admin-only function (direct table write is blocked by RLS)
-rep("const {error}=await supabase.from('courier_profiles').upsert({user_id:id,is_verified:verified,is_available:false});if(error){notify('تعذر اعتماد المندوب. '+sareeErr(error));return;}", "const {error}=await supabase.rpc('saree_set_courier_verified',{p_user_id:id,p_verified:verified});if(error){notify('تعذر اعتماد المندوب: '+([(error as any)?.message,(error as any)?.hint,(error as any)?.code].filter(Boolean).join(' | ')));return;}")
-# merchant overview: accepted / preparing orders stay visible with the next-step button
-rep("  </article>)}\n  <h2 className=\"saree-merchant-section\">المنيو</h2>", """  </article>)}
-  {(()=>{const active=orders.filter(o=>merchantIds.includes(o.storeId||'')&&(o.status==='تم القبول'||o.status==='قيد التجهيز'));return active.length>0&&<><h2 className="saree-merchant-section">طلبات شغّالة</h2>{active.map(o=><article className="saree-merchant-order" key={o.id}>
-   <div className="saree-merchant-order-top"><span className="saree-status-chip open">{o.status}</span><b>طلب #{o.number}</b></div>
-   <p className="saree-merchant-order-items">{o.kind} · {o.customer}</p>
-   <div className="saree-merchant-order-meta"><b>{money(o.total+o.delivery)}</b><small>الإجمالي + التوصيل</small></div>
-   <div className="saree-merchant-order-actions">
-    <button className="saree-btn lime" onClick={()=>void updateServerOrder(o,o.status==='تم القبول'?'قيد التجهيز':'جاهز للاستلام')}>{o.status==='تم القبول'?'ابدأ التجهيز':'جاهز للاستلام'}</button>
-   </div>
-  </article>)}</>})()}
-  <h2 className="saree-merchant-section">المنيو</h2>""")
-# customer tracker wording
-rep("'المطعم جهّزه'", "'المطعم بيجهّزه'")
-# driver map button: open the phone's own Maps app (geo: link), not a page inside the app
-rep("if(m)return 'https://www.google.com/maps/dir/?api=1&destination='+m[1]+','+m[2];", "if(m)return 'geo:'+m[1]+','+m[2]+'?q='+m[1]+','+m[2];")
-rep("return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest);", "return 'geo:0,0?q='+encodeURIComponent(dest);")
-rep('href={sareeRouteUrl(o)} target="_blank" rel="noreferrer">افتح الطريق في الخرائط', 'href={sareeRouteUrl(o)}>افتح الطريق في الخرائط')
-rep('<a href={o.deliveryMapUrl} target="_blank" rel="noreferrer">فتح موقع التسليم على الخريطة ↗</a>', '<a href={sareeRouteUrl(o)}>فتح موقع التسليم على الخريطة ↗</a>')
-# phone push: create the notification channel and register this phone's token for the signed-in account
-M = rd('src/lib/mobile.ts')
-om = "  await PushNotifications.register();"
-assert M.count(om) == 1
-M = M.replace(om, "  try { await PushNotifications.createChannel({ id: 'orders', name: 'الطلبات', description: 'إشعارات الطلبات', importance: 5, visibility: 1, vibration: true }); } catch { /* channel is optional */ }\n  await PushNotifications.register();")
-wr('src/lib/mobile.ts', M)
-rep("import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp } from './lib/mobile';", "import { getCurrentCoordinates, takePrescriptionPhoto, isNativeApp, registerDevicePush } from './lib/mobile';")
-rep(" useEffect(()=>{const syncAddress=", " useEffect(()=>{if(!backendReady||!supabase||!currentUserId||!isNativeApp())return;let off=false;const sb=supabase;registerDevicePush(async tok=>{if(off)return;try{await sb.rpc('saree_register_device',{p_token:tok,p_platform:'android'})}catch{}}).catch(()=>{});return()=>{off=true}},[currentUserId]);\n useEffect(()=>{const syncAddress=")
-# uploaded store photo was drawn at full size (avatar spans had no rule for img)
-c0 = rd('src/style.css')
-c0 += "\n.saree-avatar{overflow:hidden;position:relative}.saree-avatar img{display:block;width:100%;height:100%;max-width:100%;object-fit:cover;border-radius:inherit}\n.saree-upload-preview{overflow:hidden}.saree-upload-preview img{display:block;width:100%;height:100%;object-fit:cover}\n"
-wr('src/style.css', c0)
-# order cards: show each item with its size / extras, for customer, merchant and driver
-rep("function SareeSplash(){", "function sareeLineText(l:any){const opts=(l.options||[]).flatMap((g:any)=>(g.values||[]).map((v:any)=>v.name)).filter(Boolean);return l.qty+' × '+(l.productName||'صنف')+(opts.length?' ('+opts.join('، ')+')':'')+(l.note?' - '+l.note:'')}\nfunction SareeSplash(){")
-rep("const items=o.lines.length?o.lines.map(l=>l.qty+' × '+(l.productName||'صنف')).join(' · '):o.kind;", "const items=o.lines.length?o.lines.map(l=>sareeLineText(l)).join(' · '):o.kind;")
-rep("<p>{o.kind} · {new Date(o.createdAt).toLocaleString('ar-EG')} · {money(o.total+o.delivery)}</p><p>📍 {o.address}</p>", "<p>{o.kind} · {new Date(o.createdAt).toLocaleString('ar-EG')} · {money(o.total+o.delivery)}</p>{o.lines.length>0&&<div className=\"saree-items-list\">{o.lines.map((l,i)=><p key={i}>{sareeLineText(l)}</p>)}</div>}<p>📍 {o.address}</p>")
-assert s.count('<p className="saree-merchant-order-items">{o.kind} · {o.customer}</p>') == 2
-s = s.replace('<p className="saree-merchant-order-items">{o.kind} · {o.customer}</p>', '<p className="saree-merchant-order-items">{o.kind} · {o.customer}</p>{o.lines.length>0&&<div className="saree-items-list">{o.lines.map((l,i)=><p key={i}>{sareeLineText(l)}</p>)}</div>}')
-c1 = rd('src/style.css')
-c1 += "\n.saree-merchant-order-actions .saree-btn{border:0;border-radius:14px;padding:14px 18px;font-weight:900;font-size:15px;cursor:pointer;font-family:inherit}.saree-merchant-order-actions .saree-btn.lime{background:#6FCB00;color:#fff}.saree-merchant-order-actions .saree-btn.ghost{background:#F3F4F1;color:#141B0D}.saree-demo-brand img{object-fit:contain}\n.saree-limit{font-size:12px;font-weight:700;opacity:.65}.saree-rider-offer-lines .saree-items-list p{font-size:14px}\n.saree-items-list{margin:6px 0}.saree-items-list p{margin:3px 0;font-weight:800;color:#141B0D;line-height:1.5}\n"
-wr('src/style.css', c1)
-rep("<p><b>استلام: {offer.storeName}</b><small>{offer.kind}</small></p>", "<p><b>استلام: {offer.storeName}</b><small>{offer.kind}</small></p>{offer.lines.length>0&&<div className=\"saree-items-list\">{offer.lines.map((l,i)=><p key={i}>{sareeLineText(l)}</p>)}</div>}")
-# option groups: merchant sets max selections, customer sees/enforces it
-rep("[newOptionGroupRequired,setNewOptionGroupRequired]=useState(false),", "[newOptionGroupRequired,setNewOptionGroupRequired]=useState(false),[newOptionGroupMax,setNewOptionGroupMax]=useState('3'),")
-rep("max_select:newOptionGroupType==='single'?1:10,", "max_select:newOptionGroupType==='single'?1:Math.min(20,Math.max(1,parseInt(newOptionGroupMax)||1)),")
-rep("<label className=\"option-required\">", "{newOptionGroupType==='multiple'&&<label>أقصى عدد اختيارات يقدر العميل يختارها<input type=\"number\" min=\"1\" max=\"20\" value={newOptionGroupMax} onChange={e=>setNewOptionGroupMax(e.target.value)}/></label>}<label className=\"option-required\">")
-rep("{g.is_required?'إجباري':'اختياري'}</small></div>", "{g.is_required?'إجباري':'اختياري'}{g.selection_type==='multiple'?' · حتى '+g.max_select+' اختيارات':''}</small>{g.selection_type==='multiple'&&<div className=\"option-value-form\"><small>الحد الأقصى للاختيارات</small><input type=\"number\" min=\"1\" max=\"20\" defaultValue={g.max_select} aria-label=\"أقصى عدد اختيارات\" onBlur={async e=>{const n=Math.min(20,Math.max(Math.max(1,g.min_select),parseInt(e.target.value)||g.max_select));if(n===g.max_select||!supabase||!manageOptionsProduct)return;const {error}=await supabase.from('product_option_groups').update({max_select:n}).eq('id',g.id);if(error){notify('تعذر حفظ الحد الأقصى. '+sareeErr(error));return;}setManageOptionGroups(await loadProductOptions(manageOptionsProduct.id));notify('تم حفظ الحد الأقصى')}}/></div>}</div>")
-rep("selected.length>=group.max_select?selected:", "selected.length>=group.max_select?(notify('الحد الأقصى '+group.max_select+' اختيارات في '+group.name),selected):")
-rep("<h3>{g.name}</h3><div className=\"saree-addons\">", "<h3>{g.name}<small className=\"saree-limit\"> · اختر حتى {g.max_select} ({(optionSelections[g.id]||[]).length}/{g.max_select})</small></h3><div className=\"saree-addons\">")
-# option templates (weight / size / pack)
-rep("[newOptionGroupMax,setNewOptionGroupMax]=useState('3'),", "[newOptionGroupMax,setNewOptionGroupMax]=useState('3'),[optTpl,setOptTpl]=useState<{title:string;multi?:boolean;rows:{name:string;price:string}[]}|null>(null),")
-TPL = r'''<section className="panel option-admin-form"><b>قوالب جاهزة</b><p className="muted">اختار قالب، عدّل الأسماء والأسعار، واضغط إنشاء. السعر هنا زيادة على سعر الصنف الأساسي (اكتب 0 للاختيار الأساسي أو للإضافة المجانية).</p><div className="order-actions">{([['الحجم',['صغير','وسط','كبير']],['الوزن',['ربع كيلو','نص كيلو','كيلو']],['العبوة',['شريط','علبة','كرتونة']],['إضافات',['عيش','طحينة','سلطة'],true]] as [string,string[],boolean?][]).map(([title,names,multi])=><button type="button" key={title} className={optTpl?.title===title?'primary small':'outline small'} onClick={()=>setOptTpl({title,multi,rows:names.map(n=>({name:n,price:'0'}))})}>{title}</button>)}</div>{optTpl&&<div className="saree-tpl-rows">{optTpl.rows.map((r,i)=><div className="option-value-form" key={i}><input value={r.name} aria-label="اسم الاختيار" onChange={e=>setOptTpl(t=>t&&({...t,rows:t.rows.map((x,j)=>j===i?{...x,name:e.target.value}:x)}))}/><input type="number" min="0" value={r.price} aria-label="السعر الإضافي" onChange={e=>setOptTpl(t=>t&&({...t,rows:t.rows.map((x,j)=>j===i?{...x,price:e.target.value}:x)}))}/></div>)}<button className="primary full" onClick={async()=>{if(!backendReady||!supabase||!manageOptionsProduct||!optTpl)return;const rows=optTpl.rows.filter(r=>r.name.trim());if(!rows.length||rows.some(r=>!Number.isFinite(Number(r.price))||Number(r.price)<0)){notify('اكتب أسماء وأسعار صحيحة');return;}const {data:g,error}=await supabase.from('product_option_groups').insert({product_id:manageOptionsProduct.id,name:optTpl.title,selection_type:optTpl.multi?'multiple':'single',min_select:optTpl.multi?0:1,max_select:optTpl.multi?rows.length:1,is_required:!optTpl.multi}).select('id').single();if(error||!g){notify('تعذر إنشاء القالب. '+sareeErr(error));return;}const {error:e2}=await supabase.from('product_option_values').insert(rows.map((r,i)=>({group_id:g.id,name:r.name.trim(),price_delta:Number(r.price),sort_order:i+1})));if(e2){notify('تعذر إضافة القيم. '+sareeErr(e2));return;}setOptTpl(null);setManageOptionGroups(await loadProductOptions(manageOptionsProduct.id));notify('تم إنشاء '+optTpl.title)}}>إنشاء "{optTpl.title}"</button></div>}</section>'''
-rep("<section className=\"panel option-admin-form\"><label>اسم المجموعة", TPL+"<section className=\"panel option-admin-form\"><label>اسم المجموعة")
-rep("const SAREE_LOGO_SRC = 'brand/sari3-lockup-green.png';", "const SAREE_LOGO_SRC = 'brand/sari3-icon.png';")
-# css
-c = rd('src/style.css')
-assert '/* stage2-329 */' not in c
-c += r"""
-/* stage2-329 */
-.toast{z-index:2147483647 !important}
-.s3-loc-overlay{z-index:2147483646 !important}
-.saree-bell{position:relative}
-.saree-bell-dot{position:absolute;top:-3px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#D24A43;color:#fff;font-size:10.5px;font-style:normal;font-weight:900;display:grid;place-items:center;border:2px solid #fff}
-.s2-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
-.s2-head h2{margin:0;font-size:19px;font-weight:900;color:#141B0D}
-.saree-notif-sheet,.saree-rate-sheet,.saree-forgot-sheet{padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px)) !important;max-height:80dvh;overflow-y:auto;text-align:right}
-.saree-notif-sheet,.saree-rate-sheet,.saree-forgot-sheet{height:auto !important;min-height:0 !important;background:#fff;border-radius:28px 28px 0 0}
-.s2-head .saree-circle-btn{position:static !important;inset:auto !important;margin:0 !important;width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;flex:none;background:#F3F4F1;box-shadow:none;color:#141B0D}
-.s2-btn{display:block;width:100%;box-sizing:border-box;border:0;border-radius:999px;padding:14px;font:inherit;font-size:15px;font-weight:800;text-align:center;text-decoration:none;cursor:pointer}
-.s2-btn.lime{background:#6FCB00;color:#fff}
-.s2-btn.ghost{background:#fff;color:#141B0D;border:1.5px solid #E4E7DE}
-.dark .s2-btn.ghost{background:#1B2213;color:#F3F6EC;border-color:#2E3724}
-.dark .saree-notif-sheet,.dark .saree-rate-sheet,.dark .saree-forgot-sheet{background:#141B0D}
-.saree-notif{display:flex;align-items:flex-start;gap:12px;padding:12px 6px;border-bottom:1px solid #F0F2EC;border-radius:14px;background:#fff;position:relative}
-.saree-notif.fresh{background:#F1FAD3;padding-inline:10px;border-bottom-color:transparent;margin-bottom:4px}
-.saree-notif-ico{box-sizing:content-box;width:20px;height:20px;padding:9px;border-radius:12px;background:#F1FAD3;color:#4A8F00;display:grid;place-items:center;flex:none}
-.saree-notif.fresh .saree-notif-ico{background:#fff}
-.saree-notif-txt{flex:1;min-width:0}
-.saree-notif-dot{width:9px;height:9px;border-radius:50%;background:#6FCB00;flex:none;margin-top:6px}
-.saree-notif b{font-size:14px;font-weight:900;color:#141B0D}
-.saree-notif p{margin:4px 0;font-size:13px;color:#141B0D}
-.saree-notif small,.saree-notif-note{font-size:11px;color:#6D7466}
-.saree-notif-note{display:block;text-align:center;margin-top:8px}
-.saree-rate-stars{display:flex;justify-content:center;gap:6px;margin:6px 0 14px;direction:ltr}
-.saree-rate-stars button{border:0;background:none;font-size:38px;line-height:1;color:#E4E7E0;padding:2px 4px}
-.saree-rate-stars button.on{color:#F5B800}
-.saree-rate-comment{width:100%;border:1px solid #E4E7DE;border-radius:14px;padding:12px;font:inherit;font-size:14px;margin-bottom:12px;resize:none;box-sizing:border-box}
-.saree-order-reorder.rate{margin-top:8px;border-color:#6FCB00;color:#4A8F00}
-.saree-login-forgot{display:block;margin:10px auto 0;border:0;background:none;color:#4A8F00;font-size:13px;font-weight:800;padding:6px}
-.saree-forgot-sheet p{font-size:14px;line-height:1.7;color:#141B0D;margin:0 0 14px}
-.saree-forgot-actions{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
-.saree-forgot-actions .s2-btn,.saree-forgot-sheet>.s2-btn{display:block;text-align:center;text-decoration:none}
-.saree-hours{display:flex;flex-direction:column;gap:12px;padding-top:10px}
-.saree-hours-row{display:flex;align-items:center;gap:12px}
-.saree-hours-row b{display:block;font-size:13.5px;font-weight:900;color:#141B0D}
-.saree-hours-row small{font-size:11px;color:#6D7466}
-.saree-hours-times{display:flex;gap:10px}
-.saree-hours-times label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#6D7466}
-.saree-hours-times input{border:1px solid #E4E7DE;border-radius:12px;padding:10px;font:inherit;font-size:15px;color:#141B0D;background:#fff}
-.saree-report{background:#fff;border:1px solid #E9EDE4;border-radius:20px;padding:14px;margin:10px 0;display:flex;flex-direction:column;gap:12px;text-align:right}
-.saree-report-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.saree-report-head h2{margin:0;font-size:16px;font-weight:900;color:#141B0D}
-.saree-report-chips{display:flex;gap:6px}
-.saree-report-chips button{border:0;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;background:#F3F4F1;color:#6D7466}
-.saree-report-chips button.on{background:#6FCB00;color:#fff}
-.saree-report-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.saree-report-kpis div{background:#F7F8F4;border-radius:14px;padding:10px 8px;text-align:center;display:flex;flex-direction:column;gap:3px}
-.saree-report-kpis b{font-size:15px;font-weight:900;color:#141B0D}
-.saree-report-kpis b.lime{color:#57A300}
-.saree-report-kpis small{font-size:10.5px;color:#6D7466}
-.saree-report-bars{display:flex;align-items:flex-end;gap:3px;height:110px;padding:6px 2px 0;border-bottom:1px solid #E9EDE4}
-.saree-report-bars .bar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
-.saree-report-bars .bar i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:#6FCB00}
-.saree-report-bars .bar small{font-size:9px;color:#6D7466;white-space:nowrap}
-.saree-report-list h3{margin:0 0 6px;font-size:13px;font-weight:900;color:#141B0D}
-.saree-report-list div{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #F0F2EC;font-size:13px;color:#141B0D}
-.saree-report-list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.saree-report-list small{color:#6D7466;font-size:11px}
-.saree-report-list b{font-weight:900;color:#57A300;font-size:12.5px}
-.saree-report-empty{margin:0;text-align:center;font-size:13px;color:#6D7466}
-.saree-report-export{border:1.5px solid #6FCB00;background:#fff;color:#4A8F00;border-radius:999px;padding:12px;font:inherit;font-size:14px;font-weight:800}
-.saree-report-export:disabled{opacity:.5}
-.saree-report-csv{width:100%;height:120px;border:1px solid #E4E7DE;border-radius:12px;padding:8px;font-size:11px;direction:ltr;box-sizing:border-box}
-.saree-report-note{font-size:10.5px;color:#6D7466;line-height:1.6}
-.dark .saree-notif-ico,.dark .saree-notif.fresh .saree-notif-ico{background:#26301A;color:#9BDD3A}
-.dark .saree-notif{background:transparent;border-bottom-color:#2E3724}
-.dark .s2-head .saree-circle-btn{background:#26301A;color:#F3F6EC}
-.dark .saree-report,.dark .saree-rate-comment,.dark .saree-hours-times input,.dark .saree-report-export{background:#1B2213;border-color:#2E3724;color:#F3F6EC}
-.dark .saree-report-head h2,.dark .saree-report-kpis b,.dark .saree-report-list h3,.dark .saree-report-list div,.dark .s2-head h2,.dark .saree-notif b,.dark .saree-notif p,.dark .saree-hours-row b,.dark .saree-forgot-sheet p{color:#F3F6EC}
-.dark .saree-report-kpis div,.dark .saree-report-chips button{background:#26301A}
-.dark .saree-notif.fresh{background:#26301A}
-.dark .saree-bell-dot{border-color:#141B0D}
-"""
-wr('src/style.css', c)
-wr('src/App.tsx', s)
-print('patch-stage2-329 applied ok')
+create or replace function public.saree_admin_set_merchant_terms(p_merchant_id uuid, p_delivery_fee numeric, p_min_order numeric)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+ if not public.shifa_is_admin() then raise exception 'not authorized' using errcode = '42501'; end if;
+ if p_delivery_fee < 0 or p_min_order < 0 then raise exception 'invalid values'; end if;
+ update public.merchants set delivery_fee = p_delivery_fee, min_order = p_min_order where id = p_merchant_id;
+ if not found then raise exception 'merchant not found'; end if;
+end $$;
+revoke all on function public.saree_admin_set_merchant_terms(uuid, numeric, numeric) from public, anon;
+grant execute on function public.saree_admin_set_merchant_terms(uuid, numeric, numeric) to authenticated;
