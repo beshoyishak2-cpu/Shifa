@@ -1657,3 +1657,146 @@ repf('src/App.tsx', "payment:o.payment_method==='cash'?'الدفع عند الا
 repf('src/SareeOperationsPanel.tsx', "<span>الدفع: {({cod:'كاش عند الاستلام',cash:'كاش عند الاستلام',paid:'مدفوع',pending:'عند الاستلام'} as any)[o.payment_status] || 'كاش عند الاستلام'} · {new Date(o.created_at).toLocaleString('ar-EG')}</span>", "<span>الدفع: {o.payment_method==='vodafone_cash'||o.payment_method==='instapay'?((o.payment_method==='instapay'?'إنستا باي':'محفظة إلكترونية')+(o.payment_status==='paid'?' · مدفوع':' · في انتظار الإيصال')):(({cod:'كاش عند الاستلام',cash:'كاش عند الاستلام',paid:'مدفوع',pending:'عند الاستلام'} as any)[o.payment_status] || 'كاش عند الاستلام')} · {new Date(o.created_at).toLocaleString('ar-EG')}</span>{(o.payment_method==='vodafone_cash'||o.payment_method==='instapay')&&o.payment_status!=='paid'&&<span style={styles.muted}>لو فيه إيصال مرفوع للطلب ده هتلاقيه في تبويب الإيصالات</span>}")
 wr('tests/wallet-332.test.cjs', 'const test=require(\'node:test\');const assert=require(\'node:assert/strict\');const fs=require(\'node:fs\');const path=require(\'node:path\');const root=path.join(__dirname,\'..\');const read=(p)=>fs.readFileSync(path.join(root,p),\'utf8\');\n\ntest(\'checkout reads the wallet toggle and transfer number from config\',()=>{\n  const a=read(\'src/App.tsx\');\n  assert.ok(a.includes(\'customer_wallet_enabled\'));\n  assert.ok(a.includes(\'saree_app_settings\'));\n  assert.ok(a.includes(\'[modal]\'));\n});\n\ntest(\'wallet payment is offered at checkout only when enabled and passes p_payment_method\',()=>{\n  const a=read(\'src/App.tsx\');\n  assert.ok(a.includes("payment===\'المحفظة الإلكترونية\'?\' on\':\'\'"));\n  assert.ok(a.includes("p_payment_method:\'vodafone_cash\'"));\n  assert.ok(a.includes("payment!==\'الدفع عند الاستلام\'&&payment!==\'المحفظة الإلكترونية\'"));\n  assert.ok(a.includes(\'محفظة سريع\'));\n});\n\ntest(\'receipt upload after a wallet order is best-effort and never breaks the order\',()=>{\n  const a=read(\'src/App.tsx\');\n  assert.ok(a.includes("saree_submit_order_payment"));\n  assert.ok(a.includes("payment-receipts"));\n  assert.ok(a.includes(\'الطلب اتبعت لكن الإيصال مبعتش\'));\n});\n\ntest(\'orders map wallet and instapay payment methods to Arabic labels\',()=>{\n  const a=read(\'src/App.tsx\');\n  assert.ok(a.includes("vodafone_cash:\'المحفظة الإلكترونية\'"));\n  assert.ok(a.includes("instapay:\'إنستا باي\'"));\n});\n\ntest(\'admin order cards show wallet payment state and point to the receipts tab\',()=>{\n  const o=read(\'src/SareeOperationsPanel.tsx\');\n  assert.ok(o.includes(\'في انتظار الإيصال\'));\n  assert.ok(o.includes(\'تبويب الإيصالات\'));\n});\n')
 print('patched 332')
+
+# ---- patch 333: busy feedback on all async actions, error toasts, order-list scroll fix, geo map link, receipt-upload failure visibility ----
+import re as _re
+
+def repall(path, old, new, count=None):
+    s0 = rd(path); c = s0.count(old)
+    assert c >= 1 and (count is None or c == count), (path, c, old[:60])
+    wr(path, s0.replace(old, new))
+    return c
+
+def repx(path, pat, repl, count):
+    s0 = rd(path); s1, n = _re.subn(pat, repl, s0)
+    assert n == count, (path, n, pat[:90])
+    wr(path, s1)
+
+# 1. toast carries kind (ok/err); actBusy global action state
+repf('src/App.tsx', "[dark,setDark]=useState(false),[toast,setToast]=useState(''),[modal,setModal]=useState('')", "[dark,setDark]=useState(false),[toast,setToast]=useState<{s:string,kind:string}|null>(null),[actBusy,setActBusy]=useState(false),[modal,setModal]=useState('')")
+repf('src/App.tsx', "const notify=(s:string)=>{if(sareeToastTimer!==undefined)window.clearTimeout(sareeToastTimer);setToast(s);sareeToastTimer=window.setTimeout(()=>{setToast('');sareeToastTimer=undefined},3500)}", "const notify=(s:string,kind:'ok'|'err'='ok')=>{if(sareeToastTimer!==undefined)window.clearTimeout(sareeToastTimer);setToast({s,kind});sareeToastTimer=window.setTimeout(()=>{setToast(null);sareeToastTimer=undefined},kind==='err'?6000:3500)};const notifyE=(s:string)=>notify(s,'err');const runAct=async(fn:()=>Promise<any>)=>{if(actBusy)return;setActBusy(true);try{await fn()}finally{setActBusy(false)}};")
+repf('src/App.tsx', '{toast&&<div className="toast" role="status" aria-live="polite"><CheckCircle2/> <span>{toast}</span></div>}', '{toast&&<div className={\'toast\'+(toast.kind===\'err\'?\' err\':\'\')} role="status" aria-live="polite">{toast.kind===\'err\'?<X/>:<CheckCircle2/>} <span>{toast.s}</span></div>}')
+
+# 2. error toasts: every failure message now shows red for 6 seconds
+for _pre in ["notify('تعذر", "notify('لم يتم", "notify('حجم الملف"]:
+    repall('src/App.tsx', _pre, "notifyE('" + _pre[len("notify('"):])
+
+# 3. receipt-upload failure stays visible: rcFail flag, no success toast clobbering it
+repf('src/App.tsx', "if(payment==='المحفظة الإلكترونية'&&payReceipt&&data){try{const blob", "let rcFail=false;if(payment==='المحفظة الإلكترونية'&&payReceipt&&data){try{const blob")
+repf('src/App.tsx', "if(rcErr)throw rcErr;notify('تم إرسال الإيصال، والطلب ينتظر مراجعة الإدارة')}catch(re){notify('الطلب اتبعت لكن الإيصال مبعتش — ابعته من صفحة طلباتك')}}", "if(rcErr)throw rcErr}catch(re){rcFail=true}}")
+repf('src/App.tsx', "notify('تم إرسال طلبك بنجاح إلى المتجر');(window as any).__sareePlacing=false;", "notify(rcFail?'تم إرسال طلبك، لكن الإيصال ما اترفعش — افتح حساب العميل وابعته من هناك':'تم إرسال طلبك بنجاح إلى المتجر',rcFail?'err':'ok');(window as any).__sareePlacing=false;")
+repf('src/App.tsx', "تقدر تبعتها بعدين من صفحة طلباتك", "تقدر تبعتها بعدين من قسم حساب العميل")
+repf('src/App.tsx', "بعد التحويل ارفع صورة الإيصال هنا أو من صفحة طلباتك", "بعد التحويل ارفع صورة الإيصال هنا أو من قسم حساب العميل")
+
+# 4. checkout confirm: busy feedback + double-click protection
+repf('src/App.tsx', "<button className=\"saree-add-btn saree-confirm-btn\" disabled={payment!=='الدفع عند الاستلام'&&payment!=='المحفظة الإلكترونية'} onClick={placeOrder}>", "<button className=\"saree-add-btn saree-confirm-btn\" disabled={actBusy||(payment!=='الدفع عند الاستلام'&&payment!=='المحفظة الإلكترونية')} onClick={()=>void runAct(placeOrder)}>")
+repf('src/App.tsx', "{payment==='المحفظة الإلكترونية'?'تأكيد الطلب بالمحفظة':'تأكيد الطلب'} · {money(total)}</button>", "{actBusy?'جاري إرسال الطلب...':<>{payment==='المحفظة الإلكترونية'?'تأكيد الطلب بالمحفظة':'تأكيد الطلب'} · {money(total)}</>}</button>")
+
+# 5. order-status buttons (8 plain-text labels + 1 expression label) and delivery-accept buttons (2)
+repx('src/App.tsx', r"onClick=\{\(\)=>void updateServerOrder\((o,[^()]*)\)\}>([^<{][^<]*)<", r"disabled={actBusy} onClick={()=>void runAct(()=>updateServerOrder(\1))}>{actBusy?'جاري التنفيذ...':'\2'}<", 8)
+repf('src/App.tsx', "onClick={()=>void updateServerOrder(o,o.status==='تم القبول'?'قيد التجهيز':'جاهز للاستلام')}>{o.status==='تم القبول'?'ابدأ التجهيز':'جاهز للاستلام'}<", "disabled={actBusy} onClick={()=>void runAct(()=>updateServerOrder(o,o.status==='تم القبول'?'قيد التجهيز':'جاهز للاستلام'))}>{actBusy?'جاري التنفيذ...':o.status==='تم القبول'?'ابدأ التجهيز':'جاهز للاستلام'}<")
+repx('src/App.tsx', r"onClick=\{\(\)=>void acceptServerDelivery\((\w+)\)\}>([^<]+)<", r"disabled={actBusy} onClick={()=>void runAct(()=>acceptServerDelivery(\1))}>{actBusy?'جاري التنفيذ...':'\2'}<", 2)
+
+# 6. remaining single-arg async action buttons (9 plain-text labels + 5 expression labels)
+repx('src/App.tsx', r"onClick=\{\(\)=>void (saveHours|reviewPrescription|createOptionGroup|createOptionValue|createAdminMerchant|createAdminDoctor|assignMerchantOwner|submitSupportTicket|submitRating)\(([^()]*)\)\}>([^<{][^<]*)<", r"disabled={actBusy} onClick={()=>void runAct(()=>\1(\2))}>{actBusy?'جاري التنفيذ...':'\3'}<", 9)
+repf('src/App.tsx', "onClick={()=>void toggleServerProduct(p)}>{p.available?'إخفاء':'إظهار'}<", "disabled={actBusy} onClick={()=>void runAct(()=>toggleServerProduct(p))}>{actBusy?'جاري التنفيذ...':p.available?'إخفاء':'إظهار'}<")
+repf('src/App.tsx', "onClick={()=>void setMerchantActive(m.id,!m.is_active)}>{m.is_active?'إيقاف':'تفعيل'}<", "disabled={actBusy} onClick={()=>void runAct(()=>setMerchantActive(m.id,!m.is_active))}>{actBusy?'جاري التنفيذ...':m.is_active?'إيقاف':'تفعيل'}<")
+repf('src/App.tsx', "onClick={()=>void setPharmacistVerified(m.id,!m.pharmacist_verified)}>{m.pharmacist_verified?'إلغاء اعتماد الصيدلي':'اعتماد الصيدلي بعد التحقق'}<", "disabled={actBusy} onClick={()=>void runAct(()=>setPharmacistVerified(m.id,!m.pharmacist_verified))}>{actBusy?'جاري التنفيذ...':m.pharmacist_verified?'إلغاء اعتماد الصيدلي':'اعتماد الصيدلي بعد التحقق'}<")
+repf('src/App.tsx', "onClick={()=>void setCourierVerified(u.id,!u.courier?.is_verified)}>{u.courier?.is_verified?'إلغاء اعتماد المندوب':'اعتماد المندوب بعد مراجعة الهوية والرخصة'}<", "disabled={actBusy} onClick={()=>void runAct(()=>setCourierVerified(u.id,!u.courier?.is_verified))}>{actBusy?'جاري التنفيذ...':u.courier?.is_verified?'إلغاء اعتماد المندوب':'اعتماد المندوب بعد مراجعة الهوية والرخصة'}<")
+repf('src/App.tsx', "onClick={()=>void toggleAdminDoctor(d)}>{d.is_active?'إخفاء':'نشر'}<", "disabled={actBusy} onClick={()=>void runAct(()=>toggleAdminDoctor(d))}>{actBusy?'جاري التنفيذ...':d.is_active?'إخفاء':'نشر'}<")
+
+# 7. store-open and driver-availability switches
+repf('src/App.tsx', "disabled={!m0.is_active} onClick={()=>void toggleMerchantStoreOpen(m0)}", "disabled={!m0.is_active||actBusy} onClick={()=>void runAct(()=>toggleMerchantStoreOpen(m0))}")
+repf('src/App.tsx', "disabled={!!supabase&&!driverVerified} onClick={()=>void toggleDriverAvailability()}", "disabled={(!!supabase&&!driverVerified)||actBusy} onClick={()=>void runAct(()=>toggleDriverAvailability())}")
+
+# 8. admin batch switches (Cancel/Wallet/Regions): busy state, 3 identical blocks each
+repall('src/SareeBatch.tsx', "  const [msg, setMsg] = useState('');\n", "  const [msg, setMsg] = useState('');\n  const [busy, setBusy] = useState(false);\n", 3)
+repall('src/SareeBatch.tsx', "const flip = async () => {\n    const next = !on; setMsg('');", "const flip = async () => {\n    if (busy) return; setBusy(true); try {\n    const next = !on; setMsg('');", 3)
+repall('src/SareeBatch.tsx', "  };\n  return <>", "    } finally { setBusy(false); }\n  };\n  return <>", 3)
+repall('src/SareeBatch.tsx', "onClick={() => void flip()}><i /></button>", "disabled={busy} onClick={() => void flip()}><i /></button>", 3)
+
+# 9. settings saves: busy state + button feedback
+repf('src/SareeSettings.tsx', "  const [msg, setMsg] = useState('');\n", "  const [msg, setMsg] = useState('');\n  const [saving, setSaving] = useState(false);\n")
+repf('src/SareeSettings.tsx', "const savePhone = async () => {", "const savePhone = async () => { if (saving) return; setSaving(true); try {")
+repf('src/SareeSettings.tsx', "تم حفظ رقم الدعم. هيظهر للمستخدمين عند فتح التطبيق.');\n  };", "تم حفظ رقم الدعم. هيظهر للمستخدمين عند فتح التطبيق.');\n    } finally { setSaving(false); } };")
+repf('src/SareeSettings.tsx', "const saveTrip = async () => {", "const saveTrip = async () => { if (saving) return; setSaving(true); try {")
+repf('src/SareeSettings.tsx', "تم حفظ أسعار المشاوير.');\n  };", "تم حفظ أسعار المشاوير.');\n    } finally { setSaving(false); } };")
+repf('src/SareeSettings.tsx', "const saveStore = async (id: string) => {", "const saveStore = async (id: string) => { if (saving) return; setSaving(true); try {")
+repf('src/SareeSettings.tsx', "تم حفظ رسوم التوصيل والحد الأدنى للمتجر.');\n  };", "تم حفظ رسوم التوصيل والحد الأدنى للمتجر.');\n    } finally { setSaving(false); } };")
+repf('src/SareeSettings.tsx', '<button className="primary full" onClick={() => void savePhone()}>حفظ رقم الدعم</button>', '<button className="primary full" disabled={saving} onClick={() => void savePhone()}>{saving ? \'جاري الحفظ...\' : \'حفظ رقم الدعم\'}</button>')
+repf('src/SareeSettings.tsx', '<button className="primary full" onClick={() => void saveTrip()}>حفظ أسعار المشاوير</button>', '<button className="primary full" disabled={saving} onClick={() => void saveTrip()}>{saving ? \'جاري الحفظ...\' : \'حفظ أسعار المشاوير\'}</button>')
+repf('src/SareeSettings.tsx', '<button className="outline" onClick={() => void saveStore(s.id)}>حفظ</button>', '<button className="outline" disabled={saving} onClick={() => void saveStore(s.id)}>{saving ? \'جاري الحفظ...\' : \'حفظ\'}</button>')
+
+# 10. location pin link opens the phone maps app (geo:) instead of a web page
+repf('src/LocationSystem.tsx', "function osmLink(lat:number,lng:number){return 'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lng+'#map=18/'+lat+'/'+lng}", "function osmLink(lat:number,lng:number){return 'geo:'+lat+','+lng+'?q='+lat+','+lng}")
+repf('src/LocationSystem.tsx', "فتح الموقع على خريطة OpenStreetMap ↗", "فتح الموقع في تطبيق الخرائط ↗")
+
+# 11. order lists skip offscreen paint (Oppo scroll) + red error toast
+_c0 = rd('src/style.css')
+assert '.toast.err' not in _c0
+wr('src/style.css', _c0 + "\n/* 333: order lists skip offscreen paint (Oppo scroll) + error toast */\n.saree-order-card,.saree-merchant-order{content-visibility:auto;contain-intrinsic-size:auto 160px}\n.toast.err{background:#D24A43}\n")
+
+# 12. wallet-332 test follows the new receipt-failure message
+repf('tests/wallet-332.test.cjs', "assert.ok(a.includes('الطلب اتبعت لكن الإيصال مبعتش'));", "assert.ok(a.includes('الإيصال ما اترفعش'));")
+
+# 13. new tests for patch 333
+T3 = """const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
+
+test('every async action runs through the busy guard and shows busy feedback',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes('const runAct=async'));
+  assert.ok(a.includes('[actBusy,setActBusy]'));
+  const wraps=(a.match(/void runAct\\(/g)||[]).length;
+  assert.ok(wraps>=23,'expected at least 23 wrapped actions, got '+wraps);
+  const busyLabels=(a.match(/جاري التنفيذ\\.\\.\\./g)||[]).length;
+  assert.ok(busyLabels>=3);
+});
+
+test('failure toasts are red and stay 6 seconds; success toasts unchanged',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes("const notifyE=(s:string)=>notify(s,'err')"));
+  assert.ok(a.includes("kind==='err'?6000:3500"));
+  const errs=(a.match(/notifyE\\('/g)||[]).length;
+  assert.ok(errs>=40,'expected at least 40 error toasts, got '+errs);
+  const css=read('src/style.css');
+  assert.ok(css.includes('.toast.err{background:#D24A43}'));
+  assert.ok(a.includes("toast.kind==='err'?<X/>:<CheckCircle2/>"));
+});
+
+test('a failed wallet receipt upload can never be hidden by the success toast',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes('let rcFail=false;'));
+  assert.ok(a.includes('catch(re){rcFail=true}'));
+  assert.ok(a.includes("rcFail?'err':'ok'"));
+  assert.ok(a.includes('الإيصال ما اترفعش'));
+  assert.ok(!a.includes('الطلب اتبعت لكن الإيصال مبعتش'));
+  assert.ok(!a.includes('صفحة طلباتك'),'misleading note must be gone');
+  assert.ok(a.includes('تقدر تبعتها بعدين من قسم حساب العميل'));
+  assert.ok(a.includes('جاري إرسال الطلب'));
+});
+
+test('order and admin lists skip offscreen paint for smooth Oppo scrolling',()=>{
+  const css=read('src/style.css');
+  assert.ok(css.includes('.saree-order-card,.saree-merchant-order{content-visibility:auto;contain-intrinsic-size:auto 160px}'));
+});
+
+test('location pin link opens the phone maps app via geo:',()=>{
+  const l=read('src/LocationSystem.tsx');
+  assert.ok(l.includes("return 'geo:'+lat+','+lng+'?q='"));
+  assert.ok(l.includes('فتح الموقع في تطبيق الخرائط'));
+  assert.ok(l.includes('OpenStreetMap contributors'));
+});
+
+test('admin batch switches and settings saves disable while busy',()=>{
+  const b=read('src/SareeBatch.tsx');
+  assert.strictEqual((b.match(/setBusy/g)||[]).length>=6,true);
+  assert.strictEqual((b.match(/disabled=\\{busy\\}/g)||[]).length,4);
+  const s=read('src/SareeSettings.tsx');
+  assert.ok(s.includes('[saving, setSaving]'));
+  assert.strictEqual((s.match(/disabled=\\{saving\\}/g)||[]).length,3);
+  assert.strictEqual((s.match(/جاري الحفظ\\.\\.\\./g)||[]).length,3);
+});
+"""
+wr('tests/feedback-333.test.cjs', T3)
+
+print('patched 333')
