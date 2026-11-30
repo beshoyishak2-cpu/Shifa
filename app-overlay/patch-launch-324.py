@@ -994,6 +994,74 @@ export async function sareeShrink(blob: Blob): Promise<Blob> {
     return out && out.size < blob.size ? out : blob;
   } catch { return blob; }
 }
+
+export function SareeWalletSwitch() {
+  const [on, setOn] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from('saree_app_config').select('value').eq('key', 'customer_wallet_enabled').maybeSingle().then(({ data }) => {
+      if (!data) return;
+      const v = String((data as any).value ?? '').toLowerCase().replace(/"/g, '');
+      setOn(v === 'true' || v === '1' || v === 'on' || v === 'yes');
+    });
+  }, []);
+  const flip = async () => {
+    const next = !on; setMsg('');
+    if (supabase) {
+      const { error } = await supabase.rpc('saree_admin_set_config', { p_key: 'customer_wallet_enabled', p_value: next });
+      if (error) { setMsg('تعذر الحفظ: ' + err(error)); return; }
+    } else setMsg('ده عرض تجريبي، الحفظ الحقيقي بعد تسجيل الدخول.');
+    setOn(next);
+    if (supabase) setMsg(next ? 'اتفعّل: العميل يشوف المحفظة والدفع الإلكتروني في خدمات الحساب.' : 'اتقفل: المحفظة والدفع الإلكتروني مخفيين، والسيرفر بيرفض إيصالات الدفع واستخدام المحفظة (محتاج SQL 450).');
+  };
+  return <>
+    <h3>المحفظة والدفع الإلكتروني للعميل</h3>
+    <div className="saree-switch-row">
+      <span>{on ? 'مفعّل: ظاهر للعميل في خدمات الحساب' : 'متوقف: الدفع كاش عند الاستلام بس'}</span>
+      <button type="button" role="switch" aria-checked={on} className={'saree-switch' + (on ? ' on' : '')} onClick={() => void flip()}><i /></button>
+    </div>
+    {msg && <p className="muted" role="status">{msg}</p>}
+  </>;
+}
+
+const regionsOn = (d: any) => { const v = String(d?.value ?? '').toLowerCase().replace(/"/g, ''); return v === 'true' || v === '1' || v === 'on' || v === 'yes'; };
+export function SareeRegionsSwitch() {
+  const [on, setOn] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from('saree_app_config').select('value').eq('key', 'regions_enabled').maybeSingle().then(({ data }) => { if (data) setOn(regionsOn(data)); });
+  }, []);
+  const flip = async () => {
+    const next = !on; setMsg('');
+    if (supabase) {
+      const { error } = await supabase.rpc('saree_admin_set_config', { p_key: 'regions_enabled', p_value: next });
+      if (error) { setMsg('تعذر الحفظ: ' + err(error)); return; }
+    } else setMsg('ده عرض تجريبي، الحفظ الحقيقي بعد تسجيل الدخول.');
+    setOn(next);
+    window.dispatchEvent(new CustomEvent('saree3:regions', { detail: next }));
+    if (supabase) setMsg(next ? 'اتفعّل: المدن والمناطق ورسوم التوصيل لكل منطقة شغالين (محتاج SQL 360 و 480).' : 'اتقفل: التطبيق شغال زي ما هو بالرسوم الحالية، والسيرفر بيخبي المدن والمناطق عن العملاء.');
+  };
+  return <>
+    <h3>المدن والمناطق ورسوم التوصيل لكل منطقة</h3>
+    <div className="saree-switch-row">
+      <span>{on ? 'مفعّل: إدارة المدن والمناطق ظاهرة تحت' : 'متوقف: التطبيق بالرسوم الحالية (ملوى)'}</span>
+      <button type="button" role="switch" aria-checked={on} className={'saree-switch' + (on ? ' on' : '')} onClick={() => void flip()}><i /></button>
+    </div>
+    {msg && <p className="muted" role="status">{msg}</p>}
+  </>;
+}
+export function SareeRegionsGate({ children }: { children: any }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (supabase) void supabase.from('saree_app_config').select('value').eq('key', 'regions_enabled').maybeSingle().then(({ data }) => { if (data) setOn(regionsOn(data)); });
+    const h = (e: any) => setOn(!!e.detail);
+    window.addEventListener('saree3:regions', h);
+    return () => window.removeEventListener('saree3:regions', h);
+  }, []);
+  return on ? <>{children}</> : null;
+}
 ''')
 rep("import { SareeMyPrescriptions, SareeRxReply, SareeRxOrders, SareeRxEmpty } from './SareeRx';", "import { SareeMyPrescriptions, SareeRxReply, SareeRxOrders, SareeRxEmpty } from './SareeRx'; import { SareeCancelButton, sareeShrink } from './SareeBatch';")
 # captain earnings: real captain = courierId equals the signed-in user
@@ -1010,8 +1078,8 @@ rep("const {data}=await sb.from('saree_notifications').select('id,title,body,ord
 # admin switch in settings
 S = rd('src/SareeSettings.tsx')
 assert S.count("<h3>رقم الدعم</h3>") == 1
-S = S.replace("<h3>رقم الدعم</h3>", "<SareeCancelSwitch/>\n    <h3>رقم الدعم</h3>")
-S = S.replace("import { supabase } from './lib/supabase';", "import { supabase } from './lib/supabase';\nimport { SareeCancelSwitch } from './SareeBatch';", 1)
+S = S.replace("<h3>رقم الدعم</h3>", "<SareeCancelSwitch/>\n    <SareeWalletSwitch/>\n    <SareeRegionsSwitch/>\n    <h3>رقم الدعم</h3>")
+S = S.replace("import { supabase } from './lib/supabase';", "import { supabase } from './lib/supabase';\nimport { SareeCancelSwitch, SareeWalletSwitch, SareeRegionsSwitch } from './SareeBatch';", 1)
 wr('src/SareeSettings.tsx', S)
 # offer expiry
 O = rd('src/SareeOffers.tsx')
@@ -1049,6 +1117,21 @@ q1 = "const rows = all.filter(r => (filter === 'active') === rxActive(r.status))
 assert R2.count(q1) == 1
 R2 = R2.replace(q1, "const rows = all.filter(r => (filter === 'active') === rxActive(r.status)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));")
 wr('src/SareeRx.tsx', R2)
+# account services panel: a token refresh / app resume event wiped the role and the panel never rendered again
+OP = rd('src/SareeOperationsPanel.tsx')
+oa = "db.auth.onAuthStateChange((_event, next) => { setSession(next); setRole(null); });"
+assert OP.count(oa) == 1
+OP = OP.replace(oa, "db.auth.onAuthStateChange((_event, next) => { setSession(next); if (!next) setRole(null); });")
+ob = "const show = () => { setOpen(true); void load(); };"
+assert OP.count(ob) == 1
+OP = OP.replace(ob, "const show = () => { setOpen(true); void load(); window.setTimeout(() => void load(), 400); };")
+oc = "const [tab, setTab] = useState('main');"
+assert OP.count(oc) == 1
+OP = OP.replace(oc, oc + "\n  const [walletOn, setWalletOn] = useState(false);\n  useEffect(() => { if (!db || !open) return; void db.from('saree_app_config').select('value').eq('key', 'customer_wallet_enabled').maybeSingle().then(({ data }) => { const v = String((data as any)?.value ?? '').toLowerCase().replace(/\"/g, ''); setWalletOn(v === 'true' || v === '1' || v === 'on' || v === 'yes'); }); }, [open]);")
+od = "{role === 'customer' && tab === 'main' && <><div style={styles.card}><b>رصيد محفظتك</b>"
+assert OP.count(od) == 1
+OP = OP.replace(od, "{role === 'customer' && tab === 'main' && !walletOn && <div style={styles.card}><b>الدفع عند الاستلام (كاش)</b><span>كل الطلبات بتتدفع كاش للمندوب لما الطلب يوصل. تقدر تستخدم زر انضم كشريك فوق لو عايز تسجّل متجر أو تشتغل مندوب.</span></div>}{role === 'customer' && tab === 'main' && walletOn && <><div style={styles.card}><b>رصيد محفظتك</b>")
+wr('src/SareeOperationsPanel.tsx', OP)
 c = rd('src/style.css')
 wr('src/style.css', c + """
 /* batch 13 */
@@ -1062,6 +1145,99 @@ wr('src/style.css', c + """
 .saree-switch.on{background:#6FCB00}
 .saree-switch.on i{inset-inline-start:25px}
 """)
+# ===== batch 14: cities/areas admin + one mixed newest-first orders list =====
+wr('src/SareeCities.tsx', r'''import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+
+const err = (e: any) => [e?.message, e?.hint, e?.code].filter(Boolean).join(' · ') || 'خطأ غير معروف';
+const SERVICES: [string, string][] = [['restaurant', 'مطاعم'], ['cafe', 'كافيهات'], ['grocery', 'سوبر ماركت'], ['vegetables', 'خضار وفاكهة'], ['pharmacy', 'صيدليات'], ['home_kitchen', 'أكل بيتي']];
+
+export default function SareeCities() {
+  const [msg, setMsg] = useState('');
+  const [cities, setCities] = useState<any[]>([]);
+  const [areas, setAreas] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [nc, setNc] = useState({ name: '', governorate: '' });
+  const [na, setNa] = useState({ name: '', fee: '' });
+  const [needSql, setNeedSql] = useState(false);
+
+  const load = async () => {
+    if (!supabase) return;
+    const c = await supabase.from('saree_cities').select('id,name,governorate,is_active,is_default').order('sort_order').order('name');
+    if (c.error) { setNeedSql(true); return; }
+    setCities((c.data as any[]) || []);
+    const a = await supabase.from('saree_city_areas').select('id,city_id,name,delivery_fee,is_active').order('name').limit(1000);
+    setAreas((a.data as any[]) || []);
+    const s = await supabase.from('saree_city_services').select('city_id,service_type,is_enabled');
+    setServices((s.data as any[]) || []);
+  };
+  useEffect(() => { void load(); }, []);
+
+  const addCity = async () => {
+    if (!nc.name.trim()) { setMsg('اكتب اسم المدينة'); return; }
+    const { error } = await supabase!.rpc('saree_admin_upsert_city', { p_id: null, p_name: nc.name, p_governorate: nc.governorate, p_active: true, p_lat: null, p_lng: null });
+    if (error) { setMsg('تعذر الإضافة: ' + err(error)); return; }
+    setNc({ name: '', governorate: '' }); setMsg('تمت إضافة المدينة.'); await load();
+  };
+  const toggleCity = async (c: any) => {
+    const { error } = await supabase!.rpc('saree_admin_upsert_city', { p_id: c.id, p_name: c.name, p_governorate: c.governorate, p_active: !c.is_active, p_lat: null, p_lng: null });
+    if (error) { setMsg('تعذر التغيير: ' + err(error)); return; }
+    await load();
+  };
+  const addArea = async (cityId: string) => {
+    const fee = na.fee.trim() === '' ? null : Number(na.fee);
+    if (!na.name.trim() || (fee !== null && (!Number.isFinite(fee) || fee < 0))) { setMsg('اكتب اسم المنطقة ورسم صحيح (أو سيبه فاضي ليستخدم رسم المتجر)'); return; }
+    const { error } = await supabase!.rpc('saree_admin_upsert_area', { p_id: null, p_city_id: cityId, p_name: na.name, p_fee: fee, p_active: true });
+    if (error) { setMsg('تعذر الإضافة: ' + err(error)); return; }
+    setNa({ name: '', fee: '' }); setMsg('تمت إضافة المنطقة.'); await load();
+  };
+  const toggleArea = async (a: any) => {
+    const { error } = await supabase!.rpc('saree_admin_upsert_area', { p_id: a.id, p_city_id: a.city_id, p_name: a.name, p_fee: a.delivery_fee, p_active: !a.is_active });
+    if (error) { setMsg('تعذر التغيير: ' + err(error)); return; }
+    await load();
+  };
+  const toggleService = async (cityId: string, key: string, now: boolean) => {
+    const { error } = await supabase!.rpc('saree_admin_set_city_service', { p_city_id: cityId, p_service: key, p_enabled: !now });
+    if (error) { setMsg('تعذر التغيير: ' + err(error)); return; }
+    await load();
+  };
+
+  return <section className="panel form-panel">
+    <h2>المدن والمناطق</h2>
+    {msg && <p className="muted" role="status">{msg}</p>}
+    {needSql && <p className="muted">لازم تشغّل ملف SQL المدن (saree-360) مرة واحدة الأول.</p>}
+    <label>اسم مدينة جديدة<input value={nc.name} onChange={e => setNc({ ...nc, name: e.target.value })} /></label>
+    <label>المحافظة<input value={nc.governorate} onChange={e => setNc({ ...nc, governorate: e.target.value })} /></label>
+    <button className="primary full" onClick={() => void addCity()}>إضافة مدينة</button>
+    {cities.map(c => <article className="panel" key={c.id}>
+      <b>{c.name}{c.is_default ? ' (الأساسية)' : ''}</b>
+      <small>{c.governorate} · {c.is_active ? 'مفعّلة' : 'موقوفة'}</small>
+      <div className="order-actions">
+        <button className="outline small" onClick={() => void toggleCity(c)}>{c.is_active ? 'إيقاف' : 'تفعيل'}</button>
+        <button className="outline small" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'إخفاء التفاصيل' : 'المناطق والأقسام'}</button>
+      </div>
+      {open === c.id && <div>
+        <h3>الأقسام المتاحة في {c.name}</h3>
+        <div className="order-actions">{SERVICES.map(([k, label]) => { const row = services.find(s => s.city_id === c.id && s.service_type === k); const on = row ? row.is_enabled : false; return <button key={k} className={on ? 'primary small' : 'outline small'} onClick={() => void toggleService(c.id, k, on)}>{label}</button>; })}</div>
+        <h3>المناطق ورسوم التوصيل</h3>
+        {areas.filter(a => a.city_id === c.id).map(a => <div className="option-admin-value" key={a.id}><span>{a.name}</span><b>{a.delivery_fee === null ? 'رسم المتجر' : a.delivery_fee + ' ج.م'}</b><button className="outline small" onClick={() => void toggleArea(a)}>{a.is_active ? 'إيقاف' : 'تفعيل'}</button></div>)}
+        <div className="option-value-form">
+          <input placeholder="اسم المنطقة" value={na.name} onChange={e => setNa({ ...na, name: e.target.value })} />
+          <input type="number" min="0" placeholder="رسم التوصيل (اختياري)" value={na.fee} onChange={e => setNa({ ...na, fee: e.target.value })} />
+          <button className="outline" onClick={() => void addArea(c.id)}>إضافة</button>
+        </div>
+      </div>}
+    </article>)}
+  </section>;
+}
+''')
+rep("import SareeSettings from './SareeSettings';", "import SareeSettings from './SareeSettings'; import SareeCities from './SareeCities';")
+rep("{role==='admin'&&tab==='settings'&&<SareeSettings/>}", "{role==='admin'&&tab==='settings'&&<><SareeSettings/><SareeRegionsGate><SareeCities/></SareeRegionsGate></>}")
+rep("import { SareeCancelButton, sareeShrink } from './SareeBatch';", "import { SareeCancelButton, sareeShrink, SareeRegionsGate } from './SareeBatch';")
+rep("let SARI3_SUPPORT_PHONE:string=", "let SAREE_CITY_NAME:string='ملوى';\nlet SARI3_SUPPORT_PHONE:string=")
+rep("<small>التوصيل إلى: ملوى</small>", "<small>التوصيل إلى: {SAREE_CITY_NAME}</small>")
+rep("useEffect(()=>{if(!backendReady||!supabase)return;void supabase.from('saree_app_config')", "useEffect(()=>{if(!backendReady||!supabase)return;void supabase.from('saree_cities').select('name').eq('is_default',true).eq('is_active',true).maybeSingle().then(({data})=>{const n=String((data as any)?.name||'').trim();if(n&&n!==SAREE_CITY_NAME){SAREE_CITY_NAME=n;setClock(x=>x+1)}},()=>{})},[signedInPhone]);\n useEffect(()=>{if(!backendReady||!supabase)return;void supabase.from('saree_app_config')")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
