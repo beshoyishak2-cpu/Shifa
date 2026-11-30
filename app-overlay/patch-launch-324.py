@@ -1800,3 +1800,39 @@ test('admin batch switches and settings saves disable while busy',()=>{
 wr('tests/feedback-333.test.cjs', T3)
 
 print('patched 333')
+
+# ---- patch 334: product card footer wrap (offer price clipping) + receipt failure toast shows the real error ----
+
+# 1. the receipt-failure toast now names the failing step's error text (max 120 chars)
+repf('src/App.tsx', "let rcFail=false;if(payment==='المحفظة الإلكترونية'&&payReceipt&&data){try{const blob", "let rcFail=false,rcWhy='';if(payment==='المحفظة الإلكترونية'&&payReceipt&&data){try{const blob")
+repf('src/App.tsx', "if(rcErr)throw rcErr}catch(re){rcFail=true}}", "if(rcErr)throw rcErr}catch(re){rcFail=true;rcWhy=String((re as any)?.message||re||'').slice(0,120)}}")
+repf('src/App.tsx', "notify(rcFail?'تم إرسال طلبك، لكن الإيصال ما اترفعش — افتح حساب العميل وابعته من هناك':'تم إرسال طلبك بنجاح إلى المتجر',rcFail?'err':'ok');", "notify(rcFail?('تم إرسال طلبك، لكن الإيصال ما اترفعش — افتح حساب العميل وابعته من هناك'+(rcWhy?' — السبب: '+rcWhy:'')):'تم إرسال طلبك بنجاح إلى المتجر',rcFail?'err':'ok');")
+
+# 2. product card footer wraps instead of spilling the add button and old price out of the card
+_c0 = rd('src/style.css')
+assert 'patch 334' not in _c0
+wr('src/style.css', _c0 + "\n/* 334: product card footer wraps when an offer makes the price row wide (was clipped offscreen) */\n.product-foot{flex-wrap:wrap}\n.product-foot>b{min-width:0}\n.saree-was{flex-wrap:wrap;row-gap:2px}\n")
+
+# 3. patch-333 test follows the rcFail/rcWhy declaration change
+repf('tests/feedback-333.test.cjs', "assert.ok(a.includes('let rcFail=false;'));", "assert.ok(a.includes('let rcFail=false'));")
+repf('tests/feedback-333.test.cjs', "assert.ok(a.includes('catch(re){rcFail=true}'));", "assert.ok(a.includes('catch(re){rcFail=true'));")
+
+# 4. tests
+T4 = """const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
+
+test('product card footer wraps so an offer price never pushes the add button offscreen',()=>{
+  const css=read('src/style.css');
+  assert.ok(css.includes('.product-foot{flex-wrap:wrap}'));
+  assert.ok(css.includes('.product-foot>b{min-width:0}'));
+  assert.ok(css.includes('.saree-was{flex-wrap:wrap'));
+});
+
+test('receipt failure toast carries the real error text',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes("rcFail=true;rcWhy=String((re as any)?.message||re||'').slice(0,120)"));
+  assert.ok(a.includes("rcWhy?' — السبب: '+rcWhy:''"));
+});
+"""
+wr('tests/layout-334.test.cjs', T4)
+
+print('patched 334')
