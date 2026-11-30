@@ -550,6 +550,56 @@ export function SareeCourierReview() {
 rep("import SareeSettings from './SareeSettings';", "import SareeSettings from './SareeSettings'; import { SareeCaptainProfile, SareeCourierReview } from './SareeCaptain';")
 rep("{role==='driver'&&tab==='profile'&&<section className=\"panel\"><h2>حساب الكابتن</h2><p>بيانات تجريبية. يلزم التحقق من الهوية ورخصة القيادة والمركبة قبل التفعيل.</p></section>}", "{role==='driver'&&tab==='profile'&&<SareeCaptainProfile/>}")
 rep("'اعتماد المندوب بعد مراجعة الهوية والرخصة'}</button>}</article>)}</section></>}", "'اعتماد المندوب بعد مراجعة الهوية والرخصة'}</button>}</article>)}</section><SareeCourierReview/></>}")
+
+# ===== PRESCRIPTION FIXES (patch 4). Needs saree-380-rx.sql for pharmacy file access =====
+wr('src/SareeRxViewer.tsx', r'''import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { supabase } from './lib/supabase';
+
+const err = (e: any) => [e?.message, e?.hint, e?.code].filter(Boolean).join(' · ') || 'خطأ غير معروف';
+
+export default function SareeRxViewer() {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const [kind, setKind] = useState('image');
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    const h = async (ev: Event) => {
+      const path = String((ev as CustomEvent).detail || '');
+      setOpen(true); setUrl(''); setMsg('جاري تحميل الروشتة...');
+      if (!supabase || !path) { setMsg('الروشتة مش متاحة في العرض التجريبي.'); return; }
+      const s = await supabase.storage.from('prescriptions').createSignedUrl(path, 300);
+      if (s.error || !s.data?.signedUrl) { setMsg('تعذر فتح الروشتة: ' + err(s.error) + ' (لازم تشغّل SQL ملف 380 مرة واحدة)'); return; }
+      try {
+        const r = await fetch(s.data.signedUrl);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const b = await r.blob();
+        setKind(b.type === 'application/pdf' || /\.pdf$/i.test(path) ? 'pdf' : 'image');
+        setUrl(URL.createObjectURL(b)); setMsg('');
+      } catch (e) { setMsg('تعذر تحميل الملف: ' + err(e)); }
+    };
+    window.addEventListener('saree3:open-rx', h);
+    return () => window.removeEventListener('saree3:open-rx', h);
+  }, []);
+
+  const close = () => { if (url) URL.revokeObjectURL(url); setUrl(''); setOpen(false); };
+  if (!open) return null;
+  return <div className="overlay" onClick={close}><div className="dialog" onClick={e => e.stopPropagation()}>
+    <button className="close" aria-label="إغلاق" onClick={close}><X /></button>
+    <h2>الروشتة</h2>
+    {msg && <p className="muted" role="status">{msg}</p>}
+    {url && kind === 'image' && <img src={url} alt="الروشتة" style={{ width: '100%', borderRadius: 12 }} />}
+    {url && kind === 'pdf' && <p><a className="primary full" href={url} download="prescription.pdf">تنزيل ملف الروشتة (PDF)</a></p>}
+  </div></div>;
+}
+''')
+rep("import SareeSettings from './SareeSettings';", "import SareeSettings from './SareeSettings'; import SareeRxViewer from './SareeRxViewer';")
+rep("let SARI3_SUPPORT_PHONE:string=", "let SAREE_LAST_UID:string='';\nlet SARI3_SUPPORT_PHONE:string=")
+rep("setTabState(profile.data.role==='customer'?'home':'overview');setTabHistory([]);}", "if(SAREE_LAST_UID!==session.user.id){SAREE_LAST_UID=session.user.id;setTabState(profile.data.role==='customer'?'home':'overview');setTabHistory([]);}}")
+rep("window.open(data.signedUrl,'_blank','noopener,noreferrer');};", "window.dispatchEvent(new CustomEvent('saree3:open-rx',{detail:path}));};")
+rep("{modal==='tracking'&&trackingOrder&&", "<SareeRxViewer/>{modal==='tracking'&&trackingOrder&&")
+rep("{prescription&&<div className=\"file-ready\"><CheckCircle2/> تم إرفاق: {prescription.name}</div>}", "{prescription&&<div className=\"file-ready\"><CheckCircle2/> تم إرفاق: {prescription.name} (لسه ما اتبعتتش، اضغط إرسال للصيدلية)</div>}")
 # css
 c = rd('src/style.css')
 assert '/* stage2-329 */' not in c
