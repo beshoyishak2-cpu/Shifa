@@ -1,5 +1,5 @@
 import base64,gzip,hashlib
-# Sari3 cumulative launch patch 348 (compressed). sha1 of the expanded script: 8805c764726a7a444c3bcbe946c868ec02f76cd6
+# Sari3 cumulative launch patch 349 (compressed). sha1 of the expanded script: 591288048039e9eb3f2ce2e774d8848146e907db
 D='''
 H4sIAAAAAAAC/+y923Yjx5Uo+M6vCFI2M1NMJAGyriABnlIVy6rTVaoasqR2D8mmk0CCTBWAhDPBW4OYtaxLWa1xr7O85qHnrbuP
 xkcXX3TKkq2WH8/8BPnaX3A+YfYlIjIykQDBUtnq6Rl3q5jIjMuOHTt27NixL2GnF8V9EUYzzaAl4qbdc6oiDvqHcRdeelEv6No9
@@ -1012,8 +1012,12 @@ kMpWB3tn9ng14zMWBkO7pMakXAMCIBXUp6gd2Sih9XbrqLNEmkQZrxOpXRwe9tsCsHzxwf3791OxMW8/
 DzvfH5Trjwdds4PevjmcO9nIl2v379wrlaxPSYczP1+Bz12gzKLaQRXmZqli0URmN502MspBt1deScCDynjp7QQoq+dQ19I+cPtJ
 mf5dwgdmB72WgXGK2KHseLkeo4PiCoPXfRi3wy5j8ULjVpqKY83aLCJXHnda6MS8tN86aJVbMGpMWG2z6xK5wKqKyd0YlQxzNtac
 bt2Ou7Vx7/baxmoqj4saMlQLWZgIiZy1LHCzG5pgq6v2bGxomFcTyzW1KpC5Zk1rd+2a1pI1mZ0CnXJSWF7jM9QxhwmeZB7C78/7
-8Cf+Y36A05i2vpC7VXOggVZQsC4Rb5dRIuWLcvNC7m7OhdzdqS7k7hoXcv8fVNkKaz+vBAA=
+8Cf+Y36A05i2vpC7VXOggVZQsC4Rb5dRIuWLcvNC7m7OhdzdqS7k7k58IfdMjUXxVD+3ET23ET23Ef05bUTumxY+fzZmo2dj28mx
+RrFlyfIANJN4kTlK258yTFeGQv7civTcivTcivTcivTcivTcivR9syI1qtMYi9B9rWG6pGXajKiwHCYa+oQw5ovkkcG2azXIy+q5
+wWp2g5X1aesg5Sitj8LZpiy0PuGpPTaglLIplX6+ThrO3oJ9vnX4BGroDJodOE1BPc0lAZCx+tKA13BeUlaluIFOl/p9Y1Y2It6q
+be2zjWl3xxnTKufH0OklGozqn7ZA5VvaVl1LW0pdz41v3wfjG2zIGcsoYVgjAq94K95a6W/M9al5GojtmRIIjpdl2M0GS93DJbSa
+KIvXfhcUhdPySqbweG4RvGGLIDSytv5iukkQOwAvp7IJvmjYBP8/zCwGI1PDBAA=
 '''
 raw=gzip.decompress(base64.b64decode(D))
-assert hashlib.sha1(raw).hexdigest()=='8805c764726a7a444c3bcbe946c868ec02f76cd6','corrupt paste'
-exec(compile(raw.decode('utf8'),'patch-launch-348','exec'),{'__name__':'__main__'})
+assert hashlib.sha1(raw).hexdigest()=='591288048039e9eb3f2ce2e774d8848146e907db','corrupt paste'
+exec(compile(raw.decode('utf8'),'patch-launch-349','exec'),{'__name__':'__main__'})
