@@ -1836,3 +1836,93 @@ test('receipt failure toast carries the real error text',()=>{
 wr('tests/layout-334.test.cjs', T4)
 
 print('patched 334')
+
+# ---- patch 335: checkout receipt survives images createImageBitmap cannot decode ----
+
+# 1. new fallback decoder next to makeSareeWebp: <img>+objectURL path (different decoder path, catches cases createImageBitmap misses)
+repf('src/App.tsx', " };\n const uploadSareeImage=async", """ };
+ const sareeDecodeViaImg=async(file:File):Promise<Blob>=>{
+  const url=URL.createObjectURL(file);
+  try{
+   const img=new Image();img.src=url;await img.decode();
+   const scale=Math.min(1,800/Math.max(img.naturalWidth||1,img.naturalHeight||1));
+   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round((img.naturalWidth||1)*scale));canvas.height=Math.max(1,Math.round((img.naturalHeight||1)*scale));
+   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('تعذر تجهيز الصورة');
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('تعذر ضغط الصورة')),'image/webp',.82));
+  }finally{URL.revokeObjectURL(url)}
+ };
+ const uploadSareeImage=async""")
+
+# 2. checkout receipt: webp -> img-decode webp -> original file, but ONLY real image/* types under 8MB, truthful MIME/ext, clear Arabic errors otherwise
+repf('src/App.tsx', "try{const blob=await makeSareeWebp(payReceipt),path=user.id+'/'+String(data)+'.webp';const{error:upErr}=await supabase.storage.from('payment-receipts').upload(path,blob,{upsert:false,contentType:'image/webp'});if(upErr)throw upErr;", "try{let rcBlob:Blob=payReceipt,rcMime='image/webp',rcExt='webp';try{rcBlob=await makeSareeWebp(payReceipt)}catch{try{rcBlob=await sareeDecodeViaImg(payReceipt)}catch{const t=payReceipt.type||'';if(!t.startsWith('image/'))throw new Error('صيغة الملف مش مدعومة — ارفع صورة بصيغة JPG أو PNG');if(payReceipt.size>8*1024*1024)throw new Error('حجم الصورة أكبر من 8 ميجابايت — صغّرها وحاول تاني');rcBlob=payReceipt;rcMime=t;rcExt=(payReceipt.name.match(/\\.([A-Za-z0-9]{1,5})$/)?.[1]||t.split('/')[1]||'jpg').toLowerCase().replace('jpeg','jpg').replace(/[^a-z0-9]/g,'')||'jpg'}}const path=user.id+'/'+String(data)+'.'+rcExt;const{error:upErr}=await supabase.storage.from('payment-receipts').upload(path,rcBlob,{upsert:false,contentType:rcMime});if(upErr)throw upErr;")
+
+# 3. tests
+T5 = """const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'..');const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
+
+test('receipt upload falls back to a second decoder then to a guarded original file',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes('const sareeDecodeViaImg=async(file:File):Promise<Blob>=>{'));
+  assert.ok(a.includes('await img.decode()'));
+  assert.ok(a.includes('URL.revokeObjectURL(url)'));
+  assert.ok(a.includes('try{rcBlob=await makeSareeWebp(payReceipt)}catch{try{rcBlob=await sareeDecodeViaImg(payReceipt)}'));
+  assert.ok(a.includes("const path=user.id+'/'+String(data)+'.'+rcExt"));
+});
+
+test('original-file fallback keeps truthful mime/ext and rejects non-images and oversize',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes("if(!t.startsWith('image/'))throw new Error('صيغة الملف مش مدعومة"));
+  assert.ok(a.includes('if(payReceipt.size>8*1024*1024)throw new Error('));
+  assert.ok(a.includes('rcBlob=payReceipt;rcMime=t;'));
+  assert.ok(a.includes('upload(path,rcBlob,{upsert:false,contentType:rcMime})'));
+  assert.ok(!a.includes("contentType:'image/webp'});if(upErr)throw upErr;const{error:rcErr}"));
+});
+
+test('product and merchant images keep the strict webp path',()=>{
+  const a=read('src/App.tsx');
+  assert.ok(a.includes("const blob=await makeSareeWebp(file),path=merchantId+'/'+kind+'/'+id+'.webp'"));
+});
+"""
+wr('tests/receipt-decode-335.test.cjs', T5)
+
+print('patched 335')
+# 336: حذف يدوي لصور الإيصالات والروشتات بعد 3 أيام من انتهاء المراجعة/التسليم أو الرفض (أدمن فقط)
+F = 'src/SareeOperationsPanel.tsx'
+
+repf(F, "import { sareePrompt } from './sareeDialog';",
+       "import { sareePrompt, sareeConfirm } from './sareeDialog';")
+
+repf(F, "const [receipts, setReceipts] = useState<Row[]>([]);",
+       "const [receipts, setReceipts] = useState<Row[]>([]);\n  const [receiptHistory, setReceiptHistory] = useState<Row[]>([]);\n  const [rxHistory, setRxHistory] = useState<Row[]>([]);")
+
+repf(F, "setAdminMerchants(merchants.data || []); setAdminOrders(allOrders.data || []); setAdminProducts(products.data || []); setAdminWallets(wallets.data || []); setAdminTransactions(transactions.data || []);",
+       """setAdminMerchants(merchants.data || []); setAdminOrders(allOrders.data || []); setAdminProducts(products.data || []); setAdminWallets(wallets.data || []); setAdminTransactions(transactions.data || []);
+      const rh = await db.from('payment_receipts').select('id,order_id,amount,payment_method,storage_path,status,created_at,reviewed_at,orders(status,updated_at,total)').neq('status', 'pending').order('reviewed_at', { ascending: false }).limit(30);
+      if (!rh.error) setReceiptHistory(rh.data || []);
+      const rxh = await db.from('pharmacy_prescriptions').select('id,storage_path,status,created_at,reviewed_at').in('status', ['approved','rejected']).order('reviewed_at', { ascending: false }).limit(30);
+      if (!rxh.error) setRxHistory(rxh.data || []);""")
+
+repf(F, """    if (error) throw error; await load(); say(approve ? 'تم تأكيد استلام المبلغ.' : 'تم رفض الإيصال.');
+  }""",
+       """    if (error) throw error; await load(); say(approve ? 'تم تأكيد استلام المبلغ.' : 'تم رفض الإيصال.');
+  }
+  const SAREE_IMG_WAIT_MS = 3 * 24 * 60 * 60 * 1000;
+  const sareeImgOldEnough = (d: any) => !!d && (Date.now() - new Date(d).getTime()) >= SAREE_IMG_WAIT_MS;
+  const receiptImageDeletable = (r: Row) => {
+    if (r.status === 'rejected') return sareeImgOldEnough(r.reviewed_at);
+    if (r.status === 'approved' && r.orders?.status === 'delivered' && r.reviewed_at && r.orders?.updated_at) { const latest = Math.max(new Date(r.reviewed_at).getTime(), new Date(r.orders.updated_at).getTime()); return (Date.now() - latest) >= SAREE_IMG_WAIT_MS; }
+    return false;
+  };
+  const rxImageDeletable = (r: Row) => r.status === 'rejected' && sareeImgOldEnough(r.reviewed_at);
+  async function deleteStoredImage(bucket: string, path: string, label: string) {
+    if (!db) return;
+    if (!(await sareeConfirm('حذف ' + label + ' نهائيًا لتوفير المساحة؟ سجل العملية وكل بياناتها هيفضلوا موجودين، بس الصورة نفسها مش هتقدر تتشاف تاني.'))) return;
+    const { error } = await db.storage.from(bucket).remove([path]);
+    if (error) throw new Error('الحذف مرفوض: الصورة لسه محمية. الحذف بيتاح بعد 3 أيام من انتهاء المراجعة والتسليم أو الرفض.');
+    await load(); say('تم مسح ' + label + ' نهائيًا. سجل العملية موجود زي ما هو.');
+  }""")
+
+repf(F, "{btn('رفض الإيصال', () => void run(() => reviewReceipt(r.id, false)), true)}</div></article>)}</>}",
+       """{btn('رفض الإيصال', () => void run(() => reviewReceipt(r.id, false)), true)}</div></article>)}<b style={{ marginTop: 12 }}>الصور المنتهية ({receiptHistory.length + rxHistory.length})</b><span style={styles.muted}>المسح بيتاح بعد 3 أيام من الرفض أو من انتهاء المراجعة والتسليم، والروشتات المعتمدة محفوظة حاليًا. المسح نهائي وبيشيل الصورة بس، وسجل العملية يفضل موجود.</span>{receiptHistory.length + rxHistory.length === 0 && <span style={styles.muted}>لا توجد صور منتهية بعد.</span>}{receiptHistory.map(r => <article style={styles.card} key={'rh-' + r.id}><b>إيصال {money(r.amount)} · {r.status === 'approved' ? 'مقبول' : 'مرفوض'}</b><span style={styles.muted}>الطلب: {r.order_id} · المراجعة: {r.reviewed_at ? new Date(r.reviewed_at).toLocaleString('ar-EG') : 'غير متاح'}</span><div style={styles.row}>{btn('عرض الصورة', () => void run(() => openPrivateFile('payment-receipts', r.storage_path)), true)}{receiptImageDeletable(r) ? btn('حذف الصورة نهائيًا', () => void run(() => deleteStoredImage('payment-receipts', r.storage_path, 'صورة الإيصال')), true) : <span style={styles.muted}>الحذف يتاح بعد 3 أيام من انتهاء المراجعة والتسليم</span>}</div></article>)}{rxHistory.map(r => <article style={styles.card} key={'rx-' + r.id}><b>روشتة #{String(r.id).slice(0, 8)} · {r.status === 'approved' ? 'معتمدة' : 'مرفوضة'}</b><span style={styles.muted}>المراجعة: {r.reviewed_at ? new Date(r.reviewed_at).toLocaleString('ar-EG') : 'غير متاح'}</span><div style={styles.row}>{btn('عرض الصورة', () => void run(() => openPrivateFile('prescriptions', r.storage_path)), true)}{rxImageDeletable(r) ? btn('حذف الصورة نهائيًا', () => void run(() => deleteStoredImage('prescriptions', r.storage_path, 'صورة الروشتة')), true) : <span style={styles.muted}>{r.status === 'approved' ? 'الروشتات المعتمدة محفوظة حاليًا' : 'الحذف يتاح بعد 3 أيام من انتهاء المراجعة'}</span>}</div></article>)}</>}""")
+
+print('sec336 applied')
