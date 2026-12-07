@@ -30,11 +30,11 @@ jobs:
           python3 -c "import base64,gzip,pathlib; pathlib.Path('/tmp/patch-live-backend.py').write_bytes(gzip.decompress(base64.b64decode(pathlib.Path('app-overlay/patch-live-backend.py.gz.b64').read_text())))"
           python3 /tmp/patch-live-backend.py
           cat app-overlay/patch-extra-services.part1.b64 app-overlay/patch-extra-services.part2.b64 app-overlay/patch-extra-services.part3a.b64 app-overlay/patch-extra-services.part3b.b64 app-overlay/patch-extra-services.part3c.b64 app-overlay/patch-extra-services.part3d.b64 app-overlay/patch-extra-services.part4.b64 app-overlay/patch-extra-services.part5.b64 > /tmp/patch-extra-services.b64
-          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('/tmp/patch-extra-services.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\\0'+b).hexdigest()=='36c0fcf5ffe21301a17b9a3ee70be00377e3c42c'; pathlib.Path('/tmp/patch-extra-services.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('/tmp/patch-extra-services.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='36c0fcf5ffe21301a17b9a3ee70be00377e3c42c'; pathlib.Path('/tmp/patch-extra-services.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-extra-services.py
           python3 app-overlay/patch-final-fixes.py
           cat app-overlay/patch-admin-console.part1.b64 app-overlay/patch-admin-console.part2.b64 app-overlay/patch-admin-console.part3.b64 app-overlay/patch-admin-console.part4.b64 > /tmp/patch-admin-console.b64
-          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('/tmp/patch-admin-console.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\\0'+b).hexdigest()=='636b09ec0edf1f8939a40dc7465862795dc27f62'; pathlib.Path('/tmp/patch-admin-console.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('/tmp/patch-admin-console.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='636b09ec0edf1f8939a40dc7465862795dc27f62'; pathlib.Path('/tmp/patch-admin-console.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-admin-console.py
           python3 app-overlay/patch-auth.py
           python3 app-overlay/patch-auth-refresh.py
@@ -84,6 +84,7 @@ jobs:
           python3 app-overlay/patch-popular-322.py
           python3 app-overlay/patch-header-fix-323.py
           python3 app-overlay/patch-launch-324.py
+          python3 app-overlay/patch-launch-328.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"
@@ -239,17 +240,18 @@ jobs:
             -Pandroid.injected.signing.store.password="$SIGN_STORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$SIGN_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$SIGN_KEY_PASSWORD"
-      - name: Upload signed Android release APK
+      - name: Publish signed store build to release
         if: steps.signing.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+        uses: softprops/action-gh-release@v2
         with:
-          name: shifa-android-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-      - name: Upload signed Google Play Android App Bundle
-        if: steps.signing.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: shifa-google-play-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
+          tag_name: saree-store-${{ github.run_number }}
+          name: Saree store build #${{ github.run_number }}
+          body: |
+            Signed release APK and Google Play App Bundle for build #${{ github.run_number }}.
+          prerelease: false
+          draft: false
+          files: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
