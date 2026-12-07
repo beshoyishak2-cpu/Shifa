@@ -1,0 +1,153 @@
+name: Sari3 DB backup
+
+on:
+  schedule:
+    - cron: '0 2 * * 5'
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sari3-db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: نسخة احتياطية لقاعدة البيانات
+    if: github.event_name != 'schedule' || github.event.schedule == '0 2 * * 5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: تجهيز لينك الاتصال
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=السيكرت SUPABASE_DB_URL ناقص::انسخ اللينك من سوبابيز: Connect ثم Session pooler، وحطه زي ما هو في السيكرت."
+            exit 1
+          fi
+          URL="$DB_URL"
+          if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
+            if [ -z "$DB_PASS" ]; then
+              echo "::error title=السيكرت SUPABASE_DB_PASSWORD ناقص::اللينك فيه [YOUR-PASSWORD]، فضيف الباسورد لوحده في السيكرت ده."
+              exit 1
+            fi
+            ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
+            URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
+          fi
+          echo "::add-mask::$URL"
+          echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
+          echo "لينك الاتصال اتجهز."
+
+      - name: عمل النسخة بـ pg_dump
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          FILE="sari3-db-$(date -u +%Y%m%d-%H%M).dump"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          if ! docker run --rm -e DB_URL -e FILE -v "$PWD/backup:/backup" postgres:17 \
+              sh -c 'pg_dump --no-owner --no-privileges --format=custom --compress=9 --file="/backup/$FILE" "$DB_URL"'; then
+            echo "::error title=النسخة فشلت::مقدرناش نتصل بقاعدة البيانات. اتأكد إن اللينك هو Session pooler على بورت 5432."
+            echo "ولو الباسورد فيه رموز غريبة، اعمله Reset من سوبابيز بحروف وأرقام بس."
+            exit 1
+          fi
+          du -h "backup/$FILE"
+
+      - name: إنشاء الريليز لو مش موجود
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view db-backup >/dev/null 2>&1; then
+            echo "الريليز db-backup موجود بالفعل."
+          else
+            gh release create db-backup \
+              --title "نسخ قاعدة بيانات سريع" \
+              --notes "نسخة أسبوعية تلقائية من قاعدة بيانات سريع. آخر ٨ نسخ بتتحفظ هنا والأقدم بتتمسح لوحدها."
+          fi
+
+      - name: رفع النسخة على الريليز
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release upload db-backup "backup/$FILE" --clobber
+          echo "اترفعت: $FILE"
+
+      - name: مسح الأقدم وتسيب آخر ٨ نسخ
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" \
+            --jq '.assets | sort_by(.created_at) | reverse | .[8:] | .[].id' > old-assets.txt
+          while read -r asset_id; do
+            if [ -z "$asset_id" ]; then
+              continue
+            fi
+            echo "بيمسح نسخة قديمة: $asset_id"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+          done < old-assets.txt
+          echo "عدد النسخ الحالي: $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" --jq '.assets | length')"
+
+      - name: ملخص الرن
+        run: |
+          {
+            echo "### النسخة الاحتياطية تمت"
+            echo ""
+            echo "- الملف: $FILE"
+            echo "- الحجم: $(du -h "backup/$FILE" | cut -f1)"
+            echo "- صفحة النسخ: https://github.com/$GITHUB_REPOSITORY/releases/tag/db-backup"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  keepalive:
+    name: تنشيط المشروع (منع الإيقاف)
+    if: github.event_name != 'schedule' || github.event.schedule == '0 6 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: تجهيز لينك الاتصال
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=السيكرت SUPABASE_DB_URL ناقص::انسخ اللينك من سوبابيز: Connect ثم Session pooler، وحطه زي ما هو في السيكرت."
+            exit 1
+          fi
+          URL="$DB_URL"
+          if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
+            if [ -z "$DB_PASS" ]; then
+              echo "::error title=السيكرت SUPABASE_DB_PASSWORD ناقص::اللينك فيه [YOUR-PASSWORD]، فضيف الباسورد لوحده في السيكرت ده."
+              exit 1
+            fi
+            ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
+            URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
+          fi
+          echo "::add-mask::$URL"
+          echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
+          echo "لينك الاتصال اتجهز."
+
+      - name: استعلام صغير على قاعدة البيانات
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -tAc 'select 1;'
+          echo "المشروع اتنشط النهارده."
