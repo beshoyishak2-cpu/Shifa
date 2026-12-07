@@ -1,0 +1,120 @@
+name: Sari3 DB backup
+
+on:
+  schedule:
+    - cron: '0 2 * * 5'
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sari3-db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: نسخة احتياطية لقاعدة البيانات
+    if: github.event_name != 'schedule' || github.event.schedule == '0 2 * * 5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: التأكد إن السيكرت موجود
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=السيكرت SUPABASE_DB_URL ناقص::ضيفه من Settings ثم Secrets and variables ثم Actions."
+            echo "القيمة هي connection string بتاع Session pooler من سوبابيز، بورت 5432."
+            exit 1
+          fi
+          echo "السيكرت موجود."
+
+      - name: عمل النسخة بـ pg_dump
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          FILE="sari3-db-$(date -u +%Y%m%d-%H%M).dump"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          if ! docker run --rm -e DB_URL -e FILE -v "$PWD/backup:/backup" postgres:17 \
+              sh -c 'pg_dump --no-owner --no-privileges --format=custom --compress=9 --file="/backup/$FILE" "$DB_URL"'; then
+            echo "::error title=النسخة فشلت::مقدرناش نتصل بقاعدة البيانات. اتأكد إن السيكرت هو Session pooler على بورت 5432."
+            echo "ولو الباسورد فيه رموز لازم تتحول: @ تبقى %40 و # تبقى %23 و ? تبقى %3F."
+            exit 1
+          fi
+          du -h "backup/$FILE"
+
+      - name: إنشاء الريليز لو مش موجود
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view db-backup >/dev/null 2>&1; then
+            echo "الريليز db-backup موجود بالفعل."
+          else
+            gh release create db-backup \
+              --title "نسخ قاعدة بيانات سريع" \
+              --notes "نسخة أسبوعية تلقائية من قاعدة بيانات سريع. آخر ٨ نسخ بتتحفظ هنا والأقدم بتتمسح لوحدها."
+          fi
+
+      - name: رفع النسخة على الريليز
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release upload db-backup "backup/$FILE" --clobber
+          echo "اترفعت: $FILE"
+
+      - name: مسح الأقدم وتسيب آخر ٨ نسخ
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" \
+            --jq '.assets | sort_by(.created_at) | reverse | .[8:] | .[].id' > old-assets.txt
+          while read -r asset_id; do
+            if [ -z "$asset_id" ]; then
+              continue
+            fi
+            echo "بيمسح نسخة قديمة: $asset_id"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id"
+          done < old-assets.txt
+          echo "عدد النسخ الحالي: $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" --jq '.assets | length')"
+
+      - name: ملخص الرن
+        run: |
+          {
+            echo "### النسخة الاحتياطية تمت"
+            echo ""
+            echo "- الملف: $FILE"
+            echo "- الحجم: $(du -h "backup/$FILE" | cut -f1)"
+            echo "- صفحة النسخ: https://github.com/$GITHUB_REPOSITORY/releases/tag/db-backup"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  keepalive:
+    name: تنشيط المشروع (منع الإيقاف)
+    if: github.event_name != 'schedule' || github.event.schedule == '0 6 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: استعلام صغير على قاعدة البيانات
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=السيكرت SUPABASE_DB_URL ناقص::ضيفه من Settings ثم Secrets and variables ثم Actions."
+            exit 1
+          fi
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -tAc 'select 1;'
+          echo "المشروع اتنشط النهارده."
