@@ -37,12 +37,39 @@ jobs:
               exit 1
             fi
             ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            echo "::add-mask::$ENC_PASS"
             URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
             URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
           fi
           echo "::add-mask::$URL"
           echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
-          echo "لينك الاتصال اتجهز."
+          echo "لينك الاتصال اتجهز. تفاصيله من غير الباسورد:"
+          python3 - "$URL" <<'PY'
+          import sys
+          import urllib.parse as up
+          raw = sys.argv[1]
+          try:
+              p = up.urlparse(raw)
+              print("  host=%s port=%s user=%s db=%s" % (p.hostname, p.port, p.username, (p.path or "").lstrip("/")))
+              if not p.hostname or not p.port:
+                  print("  تنبيه: اللينك ناقص host أو port.")
+              if p.hostname and "pooler.supabase.com" not in p.hostname:
+                  print("  تنبيه: الـhost مش pooler. المطلوب Session pooler من سوبابيز.")
+              if p.username and "." not in p.username:
+                  print("  تنبيه: المستخدم مش بالشكل postgres.<project-ref>.")
+          except Exception as exc:
+              print("  مقدرناش نقرا اللينك: %s" % type(exc).__name__)
+          PY
+
+      - name: تشخيص الاتصال
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          echo "بنختبر الاتصال بقاعدة البيانات من صورة postgres:17..."
+          docker run --rm -e DB_URL="$DB_URL" postgres:17 \
+            sh -c 'psql "$DB_URL" -v ON_ERROR_STOP=1 -tAc "select 1;"'
+          echo "الاتصال شغال."
 
       - name: عمل النسخة بـ pg_dump
         env:
@@ -52,12 +79,13 @@ jobs:
           mkdir -p backup
           FILE="sari3-db-$(date -u +%Y%m%d-%H%M).dump"
           echo "FILE=$FILE" >> "$GITHUB_ENV"
-          if ! docker run --rm -e DB_URL -e FILE -v "$PWD/backup:/backup" postgres:17 \
-              sh -c 'pg_dump --no-owner --no-privileges --format=custom --compress=9 --file="/backup/$FILE" "$DB_URL"'; then
-            echo "::error title=النسخة فشلت::مقدرناش نتصل بقاعدة البيانات. اتأكد إن اللينك هو Session pooler على بورت 5432."
-            echo "ولو الباسورد فيه رموز غريبة، اعمله Reset من سوبابيز بحروف وأرقام بس."
+          if [ -z "$FILE" ]; then
+            echo "::error title=اسم الملف فاضي::حصلت مشكلة في تجهيز اسم الملف، النسخة متعملتش."
             exit 1
           fi
+          echo "بنعمل النسخة في: backup/$FILE"
+          docker run --rm -e DB_URL="$DB_URL" -e FILE="$FILE" -v "$PWD/backup:/backup" postgres:17 \
+            sh -c 'pg_dump --no-owner --no-privileges --format=custom --compress=9 --file="/backup/$FILE" "$DB_URL"'
           du -h "backup/$FILE"
 
       - name: إنشاء الريليز لو مش موجود
@@ -133,12 +161,29 @@ jobs:
               exit 1
             fi
             ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            echo "::add-mask::$ENC_PASS"
             URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
             URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
           fi
           echo "::add-mask::$URL"
           echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
-          echo "لينك الاتصال اتجهز."
+          echo "لينك الاتصال اتجهز. تفاصيله من غير الباسورد:"
+          python3 - "$URL" <<'PY'
+          import sys
+          import urllib.parse as up
+          raw = sys.argv[1]
+          try:
+              p = up.urlparse(raw)
+              print("  host=%s port=%s user=%s db=%s" % (p.hostname, p.port, p.username, (p.path or "").lstrip("/")))
+              if not p.hostname or not p.port:
+                  print("  تنبيه: اللينك ناقص host أو port.")
+              if p.hostname and "pooler.supabase.com" not in p.hostname:
+                  print("  تنبيه: الـhost مش pooler. المطلوب Session pooler من سوبابيز.")
+              if p.username and "." not in p.username:
+                  print("  تنبيه: المستخدم مش بالشكل postgres.<project-ref>.")
+          except Exception as exc:
+              print("  مقدرناش نقرا اللينك: %s" % type(exc).__name__)
+          PY
 
       - name: استعلام صغير على قاعدة البيانات
         env:
