@@ -62,3 +62,49 @@ def main():
     print("Sari3 patch applied: %d files written." % written)
 
 main()
+
+def _post_fixes_227():
+    import re as _re
+    p = 'src/App.tsx'
+    try:
+        s = open(p, encoding='utf-8').read()
+    except OSError:
+        print('post-fixes: src/App.tsx not found')
+        raise SystemExit(1)
+    bn = os.environ.get('GITHUB_RUN_NUMBER', '')
+    hits = []
+    if bn.isdigit():
+        s, n = _re.subn(r"const SAREE_BUILD_TAG='[^']*'", "const SAREE_BUILD_TAG='%s'" % bn, s, count=1)
+        hits.append(n)
+    old_lbl = "'\u0627\u062e\u062a\u064a\u0627\u0631\u064a \u2014 \u0628\u064a\u0633\u0627\u0639\u062f \u0627\u0644\u0645\u0646\u062f\u0648\u0628 \u064a\u0648\u0635\u0644 \u0623\u0633\u0631\u0639'"
+    new_lbl = "'\u0645\u0637\u0644\u0648\u0628 \u2014 \u0627\u0643\u062a\u0628 \u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0627\u0631\u0629 \u0648\u0627\u0644\u062f\u0648\u0631 \u0648\u0639\u0644\u0627\u0645\u0629 \u0645\u0645\u064a\u0632\u0629'"
+    hits.append(s.count(old_lbl))
+    s = s.replace(old_lbl, new_lbl)
+    old_msg = '\u0627\u062a\u0623\u0643\u062f \u0625\u0646 \u0627\u0644\u0646\u062a \u0634\u063a\u0627\u0644\u060c \u0648\u0628\u0639\u062f\u064a\u0646 \u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a. \u0644\u0648 \u0627\u0644\u0645\u0634\u0643\u0644\u0629 \u0641\u0636\u0644\u062a\u060c \u0627\u0642\u0641\u0644 \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0648\u0627\u0641\u062a\u062d\u0647.'
+    new_msg = '\u0627\u062a\u0623\u0643\u062f \u0625\u0646 \u0627\u0644\u0646\u062a \u0634\u063a\u0627\u0644 \u0648\u062c\u0631\u0651\u0628 \u062a\u0627\u0646\u064a. \u0644\u0648 \u0644\u0633\u0647 \u0628\u062a\u0638\u0647\u0631\u060c \u0633\u062c\u0651\u0644 \u062f\u062e\u0648\u0644\u0643 \u062a\u0627\u0646\u064a \u0645\u0646 \u00ab\u062d\u0633\u0627\u0628\u064a\u00bb.'
+    hits.append(s.count(old_msg))
+    s = s.replace(old_msg, new_msg)
+    open(p, 'w', encoding='utf-8').write(s)
+    print('post-fixes-227 hits:', hits, 'run=', bn)
+    if 0 in hits:
+        raise SystemExit('post-fixes-227: a replacement missed')
+
+_post_fixes_227()
+
+def _post_tests_227():
+    tp = 'tests/stability-341.test.cjs'
+    try:
+        t = open(tp, encoding='utf-8').read()
+    except OSError:
+        print('post-tests-227: test file missing')
+        raise SystemExit(1)
+    old = "assert.ok(/const SAREE_BUILD_TAG='213';/.test(app));"
+    new = "assert.ok(/const SAREE_BUILD_TAG='\\d+';/.test(app));"
+    n = t.count(old)
+    t = t.replace(old, new)
+    open(tp, 'w', encoding='utf-8').write(t)
+    print('post-tests-227 hits:', n)
+    if n == 0:
+        raise SystemExit('post-tests-227: marker assertion not found')
+
+_post_tests_227()
