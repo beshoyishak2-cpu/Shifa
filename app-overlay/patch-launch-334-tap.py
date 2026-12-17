@@ -59,6 +59,21 @@ def main():
         print("package.json: @sentry/react ^8.55.2 added")
     except Exception as _e:
         print("package.json not updated:", _e)
+    # stamp the real CI build number into the app (the constant used to stay stale)
+    try:
+        import re as _re2
+        _bn = os.environ.get("GITHUB_RUN_NUMBER", "")
+        _app = os.path.join(root, "src", "App.tsx")
+        if _bn.isdigit() and os.path.exists(_app):
+            _t = open(_app, encoding="utf-8").read()
+            _t2, _n2 = _re2.subn(r"(?:const|let)\s+SAREE_BUILD_TAG='[^']*'", "let SAREE_BUILD_TAG='%s'" % _bn, _t, count=1)
+            if _n2:
+                open(_app, "w", encoding="utf-8").write(_t2)
+                print("build tag stamped: %s" % _bn)
+            else:
+                print("build tag NOT found in src/App.tsx")
+    except Exception as _e:
+        print("build tag stamp failed:", _e)
     print("Sari3 patch applied: %d files written." % written)
 
 main()
