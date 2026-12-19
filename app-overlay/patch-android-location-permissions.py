@@ -65,3 +65,16 @@ except SystemExit:
     raise
 except Exception as exc:
     print("Could not align the package name:", exc)
+
+# 339: اقفل النسخ الاحتياطي — allowBackup=false (يمنع سحب بيانات التطبيق والتوكن بأدب)
+xml2 = manifest.read_text()
+if 'android:allowBackup="false"' not in xml2:
+    xml3, n = re.subn(r'android:allowBackup\s*=\s*"(?:true|false)"', 'android:allowBackup="false"', xml2, count=1)
+    if n == 0:
+        xml3, n = re.subn(r'<application\b', '<application android:allowBackup="false"', xml2, count=1)
+    if n == 0:
+        raise SystemExit("Could not set allowBackup=false")
+    manifest.write_text(xml3)
+    print("allowBackup=false applied.")
+else:
+    print("allowBackup already false.")
