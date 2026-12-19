@@ -1,5 +1,13 @@
 name: Sari3 DB backup
 
+# نسخة احتياطية مشفّرة لقاعدة بيانات سريع.
+# 1) pg_dump بصيغة custom مضغوطة.
+# 2) تشفير AES-256-CBC (PBKDF2، ٢٠٠ ألف دورة، مفتاح عشوائي مالح) بمفتاح من سيكرت موجود بالفعل.
+# 3) فك تشفير تجريبي + مقارنة البصمة + قراءة فهرس النسخة للتأكد إنها سليمة.
+# 4) مسح الملف الأصلي (غير المشفّر) قبل الرفع.
+# 5) الرفع على ريليز من نوع draft — الـdraft مش ظاهر للعامة وأصوله مش متاحة للتنزيل
+#    غير لحساب عنده صلاحية على المستودع. آخر ٨ نسخ بتتحفظ.
+
 on:
   schedule:
     - cron: '0 2 * * 5'
@@ -15,7 +23,7 @@ concurrency:
 
 jobs:
   backup:
-    name: نسخة احتياطية لقاعدة البيانات
+    name: نسخة احتياطية مشفّرة
     if: github.event_name != 'schedule' || github.event.schedule == '0 2 * * 5'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -30,12 +38,12 @@ jobs:
             echo "::error title=السيكرت SUPABASE_DB_URL ناقص::انسخ اللينك من سوبابيز: Connect ثم Session pooler، وحطه زي ما هو في السيكرت."
             exit 1
           fi
+          if [ -z "$DB_PASS" ]; then
+            echo "::error title=السيكرت SUPABASE_DB_PASSWORD ناقص::التشفير بيعتمد عليه، من غيره النسخة مش هتتعمل."
+            exit 1
+          fi
           URL="$DB_URL"
           if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
-            if [ -z "$DB_PASS" ]; then
-              echo "::error title=السيكرت SUPABASE_DB_PASSWORD ناقص::اللينك فيه [YOUR-PASSWORD]، فضيف الباسورد لوحده في السيكرت ده."
-              exit 1
-            fi
             ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
             echo "::add-mask::$ENC_PASS"
             URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
@@ -43,78 +51,85 @@ jobs:
           fi
           echo "::add-mask::$URL"
           echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
-          echo "لينك الاتصال اتجهز. تفاصيله من غير الباسورد:"
-          python3 - "$URL" <<'PY'
-          import sys
-          import urllib.parse as up
-          raw = sys.argv[1]
-          try:
-              p = up.urlparse(raw)
-              print("  host=%s port=%s user=%s db=%s" % (p.hostname, p.port, p.username, (p.path or "").lstrip("/")))
-              if not p.hostname or not p.port:
-                  print("  تنبيه: اللينك ناقص host أو port.")
-              if p.hostname and "pooler.supabase.com" not in p.hostname:
-                  print("  تنبيه: الـhost مش pooler. المطلوب Session pooler من سوبابيز.")
-              if p.username and "." not in p.username:
-                  print("  تنبيه: المستخدم مش بالشكل postgres.<project-ref>.")
-          except Exception as exc:
-              print("  مقدرناش نقرا اللينك: %s" % type(exc).__name__)
-          PY
 
-      - name: تشخيص الاتصال
+      - name: عمل النسخة وتشفيرها
         env:
           DB_URL: ${{ env.FINAL_DB_URL }}
-        run: |
-          set -euo pipefail
-          echo "بنختبر الاتصال بقاعدة البيانات من صورة postgres:17..."
-          docker run --rm -e DB_URL="$DB_URL" postgres:17 \
-            sh -c 'psql "$DB_URL" -v ON_ERROR_STOP=1 -tAc "select 1;"'
-          echo "الاتصال شغال."
-
-      - name: عمل النسخة بـ pg_dump
-        env:
-          DB_URL: ${{ env.FINAL_DB_URL }}
+          ENC_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p backup
           FILE="sari3-db-$(date -u +%Y%m%d-%H%M).dump"
           echo "FILE=$FILE" >> "$GITHUB_ENV"
-          if [ -z "$FILE" ]; then
-            echo "::error title=اسم الملف فاضي::حصلت مشكلة في تجهيز اسم الملف، النسخة متعملتش."
-            exit 1
-          fi
-          echo "بنعمل النسخة في: backup/$FILE"
           docker run --rm -e DB_URL="$DB_URL" -e FILE="$FILE" -v "$PWD/backup:/backup" postgres:17 \
             sh -c 'pg_dump --no-owner --no-privileges --format=custom --compress=9 --file="/backup/$FILE" "$DB_URL"'
-          du -h "backup/$FILE"
+          test -s "backup/$FILE"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in "backup/$FILE" -out "backup/$FILE.enc" -pass env:ENC_PASS
+          test -s "backup/$FILE.enc"
+          echo "ENC_FILE=$FILE.enc" >> "$GITHUB_ENV"
 
-      - name: إنشاء الريليز لو مش موجود
+      - name: التأكد إن النسخة المشفّرة بتتقرا بعد الفك
+        env:
+          ENC_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          PLAIN_SHA="$(sha256sum "backup/$FILE" | cut -d' ' -f1)"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+            -in "backup/$FILE.enc" -out "backup/verify.dump" -pass env:ENC_PASS
+          DEC_SHA="$(sha256sum "backup/verify.dump" | cut -d' ' -f1)"
+          echo "بصمة الأصل:    $PLAIN_SHA"
+          echo "بصمة بعد الفك: $DEC_SHA"
+          if [ "$PLAIN_SHA" != "$DEC_SHA" ]; then
+            echo "::error title=فك التشفير مش مطابق::الملف المشفّر مش بيرجع لنفس النسخة. الرفع اتوقف."
+            exit 1
+          fi
+          OBJECTS="$(docker run --rm -v "$PWD/backup:/backup" postgres:17 \
+            sh -c 'pg_restore --list /backup/verify.dump' | grep -cE '^[0-9]+;' || true)"
+          echo "عناصر مقروءة من فهرس النسخة: $OBJECTS"
+          if [ "${OBJECTS:-0}" -lt 10 ]; then
+            echo "::error title=النسخة فاضية::فهرس النسخة فيه عناصر أقل من المتوقع. الرفع اتوقف."
+            exit 1
+          fi
+          echo "PLAIN_SHA=$PLAIN_SHA" >> "$GITHUB_ENV"
+          echo "ENC_SHA=$(sha256sum "backup/$FILE.enc" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "OBJECTS=$OBJECTS" >> "$GITHUB_ENV"
+          rm -f "backup/verify.dump"
+          shred -u "backup/$FILE" || rm -f "backup/$FILE"
+          test ! -f "backup/$FILE"
+
+      - name: تجهيز ريليز من نوع draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if gh release view db-backup >/dev/null 2>&1; then
-            echo "الريليز db-backup موجود بالفعل."
+            REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" --jq '.id')"
+            DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" --jq '.draft')"
+            if [ "$DRAFT" != "true" ]; then
+              echo "الريليز موجود منشور — بنحوّله draft."
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$REL_ID" -F draft=true >/dev/null
+            fi
           else
             gh release create db-backup \
-              --title "نسخ قاعدة بيانات سريع" \
-              --notes "نسخة أسبوعية تلقائية من قاعدة بيانات سريع. آخر ٨ نسخ بتتحفظ هنا والأقدم بتتمسح لوحدها."
+              --draft \
+              --title "نسخ قاعدة بيانات سريع (مشفّرة)" \
+              --notes "نسخ أسبوعية مشفّرة AES-256 لقاعدة بيانات سريع. محتاجة كلمة سر قاعدة البيانات لفك التشفير."
           fi
 
-      - name: رفع النسخة على الريليز
+      - name: رفع النسخة المشفّرة
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh release upload db-backup "backup/$FILE" --clobber
-          echo "اترفعت: $FILE"
+          gh release upload db-backup "backup/$ENC_FILE" --clobber
+          echo "اترفعت: $ENC_FILE"
 
       - name: مسح الأقدم وتسيب آخر ٨ نسخ
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/db-backup" \
@@ -131,11 +146,14 @@ jobs:
       - name: ملخص الرن
         run: |
           {
-            echo "### النسخة الاحتياطية تمت"
+            echo "### النسخة الاحتياطية المشفّرة تمت"
             echo ""
-            echo "- الملف: $FILE"
-            echo "- الحجم: $(du -h "backup/$FILE" | cut -f1)"
-            echo "- صفحة النسخ: https://github.com/$GITHUB_REPOSITORY/releases/tag/db-backup"
+            echo "- الملف: $ENC_FILE (AES-256-CBC · PBKDF2 200k · salted)"
+            echo "- حجم المشفّر: $(du -h "backup/$ENC_FILE" | cut -f1)"
+            echo "- بصمة الأصل: $PLAIN_SHA"
+            echo "- بصمة المشفّر: $ENC_SHA"
+            echo "- عناصر مقروءة بعد الفك: $OBJECTS"
+            echo "- المكان: ريليز draft باسم db-backup (مش ظاهر للعامة)"
           } >> "$GITHUB_STEP_SUMMARY"
 
   keepalive:
@@ -156,10 +174,6 @@ jobs:
           fi
           URL="$DB_URL"
           if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
-            if [ -z "$DB_PASS" ]; then
-              echo "::error title=السيكرت SUPABASE_DB_PASSWORD ناقص::اللينك فيه [YOUR-PASSWORD]، فضيف الباسورد لوحده في السيكرت ده."
-              exit 1
-            fi
             ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
             echo "::add-mask::$ENC_PASS"
             URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
@@ -167,23 +181,6 @@ jobs:
           fi
           echo "::add-mask::$URL"
           echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
-          echo "لينك الاتصال اتجهز. تفاصيله من غير الباسورد:"
-          python3 - "$URL" <<'PY'
-          import sys
-          import urllib.parse as up
-          raw = sys.argv[1]
-          try:
-              p = up.urlparse(raw)
-              print("  host=%s port=%s user=%s db=%s" % (p.hostname, p.port, p.username, (p.path or "").lstrip("/")))
-              if not p.hostname or not p.port:
-                  print("  تنبيه: اللينك ناقص host أو port.")
-              if p.hostname and "pooler.supabase.com" not in p.hostname:
-                  print("  تنبيه: الـhost مش pooler. المطلوب Session pooler من سوبابيز.")
-              if p.username and "." not in p.username:
-                  print("  تنبيه: المستخدم مش بالشكل postgres.<project-ref>.")
-          except Exception as exc:
-              print("  مقدرناش نقرا اللينك: %s" % type(exc).__name__)
-          PY
 
       - name: استعلام صغير على قاعدة البيانات
         env:
