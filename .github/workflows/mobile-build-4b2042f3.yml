@@ -89,6 +89,8 @@ jobs:
           python3 app-overlay/patch-store-card-343.py
           python3 app-overlay/patch-catalog-344.py
           python3 app-overlay/patch-catalog-346.py
+          python3 app-overlay/patch-archive-348.py
+          python3 app-overlay/patch-archive-349.py
           python3 app-overlay/patch-admin-347.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
