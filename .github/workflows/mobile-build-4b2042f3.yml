@@ -89,10 +89,10 @@ jobs:
           python3 app-overlay/patch-store-card-343.py
           python3 app-overlay/patch-catalog-344.py
           python3 app-overlay/patch-catalog-346.py
-          python3 app-overlay/patch-menu-350.py
+          python3 app-overlay/patch-admin-347.py
           python3 app-overlay/patch-archive-348.py
           python3 app-overlay/patch-archive-349.py
-          python3 app-overlay/patch-admin-347.py
+          python3 app-overlay/patch-menu-350.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"
