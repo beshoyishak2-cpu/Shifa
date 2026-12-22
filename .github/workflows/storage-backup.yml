@@ -142,6 +142,7 @@ jobs:
       - name: تجهيز ريليز من نوع draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup") | .id' | head -1)"
@@ -160,6 +161,7 @@ jobs:
       - name: رفع النسخة
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           gh release upload storage-backup "backup/$ZIP_NAME" "backup/$ZIP_NAME.sha256" --clobber
@@ -168,6 +170,7 @@ jobs:
       - name: مسح الأقدم وتسيب آخر ٦ نسخ
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup") | .id' | head -1)"
