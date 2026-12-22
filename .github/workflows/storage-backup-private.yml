@@ -1,0 +1,155 @@
+name: Sari3 private docs backup
+
+# نسخة شهرية مشفّرة من المستندات الخاصة:
+# prescriptions, payment-receipts, delivery-proofs, partner-documents, captain-docs
+# محتاجة سيكرت SUPABASE_SERVICE_ROLE_KEY (Project Settings → API → service_role).
+# لو السيكرت مش موجود، الرن بينتهي بنجاح مع ملاحظة إن القسم اتخطى — مش بيفشّل حاجة.
+# النسخة بتتشفّر AES-256-CBC بمفتاح الـservice_role نفسه، وبتترفع على ريليز draft.
+
+on:
+  schedule:
+    - cron: '15 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sari3-private-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: نسخة المستندات الخاصة
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BUCKETS: prescriptions payment-receipts delivery-proofs partner-documents captain-docs
+      PROJECT_REF: qfweejmqooojsedsypen
+    steps:
+      - name: التأكد إن السيكرت موجود
+        env:
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SR:-}" ]; then
+            echo "::notice title=السيكرت ناقص::SUPABASE_SERVICE_ROLE_KEY مش متسجّل — نسخة المستندات الخاصة اتخطت. ضيفه من Project Settings → API → service_role."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+      - name: تجهيز لينك الاتصال
+        if: env.SKIP != '1'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          URL="$DB_URL"
+          if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
+            ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            echo "::add-mask::$ENC_PASS"
+            URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
+            URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
+          fi
+          echo "::add-mask::$URL"
+          echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: قايمة الملفات
+        if: env.SKIP != '1'
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup/files
+          IN=""
+          for b in $BUCKETS; do IN="$IN,'$b'"; done
+          cat > /tmp/list.sql <<SQL
+          select bucket_id || '/' || name from storage.objects where bucket_id in (${IN#,}) order by 1;
+          SQL
+          docker run --rm -e DB_URL="$DB_URL" -v /tmp/list.sql:/tmp/list.sql postgres:17 \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -tA -f /tmp/list.sql > backup/objects.txt
+          COUNT="$(grep -c . backup/objects.txt || true)"
+          echo "ملفات: $COUNT"
+          echo "OBJECT_COUNT=$COUNT" >> "$GITHUB_ENV"
+
+      - name: تنزيل الملفات والتأكد من العدد
+        if: env.SKIP != '1'
+        env:
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          REF: ${{ env.PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, urllib.parse, urllib.request, time
+          sr = os.environ['SR']; ref = os.environ['REF']
+          names = [l.strip() for l in pathlib.Path('backup/objects.txt').read_text(encoding='utf-8').splitlines() if l.strip()]
+          root = pathlib.Path('backup/files')
+          ok = 0; fail = []
+          for full in names:
+              bucket, _, name = full.partition('/')
+              dest = root / bucket / name
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              url = 'https://%s.supabase.co/storage/v1/object/%s/%s' % (ref, bucket, urllib.parse.quote(name))
+              for attempt in range(4):
+                  try:
+                      req = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + sr, 'apikey': sr})
+                      data = urllib.request.urlopen(req, timeout=120).read()
+                      if not data:
+                          raise ValueError('empty body')
+                      dest.write_bytes(data); ok += 1; break
+                  except Exception as e:
+                      if attempt == 3:
+                          fail.append('%s :: %s' % (full, e))
+                      else:
+                          time.sleep(2 + attempt * 2)
+          print('اتنزّل: %d · فشل: %d' % (ok, len(fail)))
+          if fail:
+              for f in fail:
+                  print('FAIL', f)
+              print('::error title=ملفات مش اتنزلت::النسخة اتوقفت عشان متبقاش ناقصة.')
+              raise SystemExit(1)
+          have = sum(1 for _ in root.rglob('*') if _.is_file())
+          if have != len(names):
+              print('::error title=العدد مش مطابق::%d من %d' % (have, len(names)))
+              raise SystemExit(1)
+          PY
+
+      - name: ضغط وتشفير ورفع
+        if: env.SKIP != '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          STAMP="$(date -u +%Y%m)"
+          NAME="sari3-private-buckets-${STAMP}.zip"
+          (cd backup/files && zip -q -r "../$NAME" .)
+          unzip -t "backup/$NAME" > /dev/null
+          ENTRIES="$(unzip -Z1 "backup/$NAME" | grep -vc '/$' || true)"
+          if [ "$ENTRIES" != "$OBJECT_COUNT" ]; then
+            echo "::error title=الـzip ناقص::$ENTRIES من $OBJECT_COUNT."
+            exit 1
+          fi
+          ENC="$NAME.enc"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "backup/$NAME" -out "backup/$ENC" -pass env:SR
+          shred -u "backup/$NAME" || rm -f "backup/$NAME"
+          sha256sum "backup/$ENC" | cut -d' ' -f1 > "backup/$ENC.sha256"
+          REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup-private") | .id' | head -1)"
+          if [ -z "$REL_ID" ]; then
+            gh release create storage-backup-private --draft \
+              --title "نسخ المستندات الخاصة (مشفّرة)" \
+              --notes "نسخ شهرية مشفّرة AES-256 من buckets: prescriptions, payment-receipts, delivery-proofs, partner-documents, captain-docs. كلمة السر هي service_role key بتاع المشروع."
+          fi
+          gh release upload storage-backup-private "backup/$ENC" "backup/$ENC.sha256" --clobber
+          echo "اترفعت: $ENC ($ENTRIES ملف)"
+          REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup-private") | .id' | head -1)"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" \
+            --jq '[.assets[] | select(.name | endswith(".enc"))] | sort_by(.created_at) | reverse | .[6:] | .[].name' > old.txt
+          while read -r old_name; do
+            [ -z "$old_name" ] && continue
+            ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq --arg n "$old_name" '.assets[] | select(.name==$n) | .id')"
+            [ -n "$ID" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$ID"
+          done < old.txt
+          echo "عدد النسخ الحالي: $(gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '[.assets[] | select(.name | endswith(".enc"))] | length')"

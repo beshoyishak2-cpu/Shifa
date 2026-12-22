@@ -1,0 +1,203 @@
+name: Sari3 purge old documents
+
+# تنضيف الروشتات وإيصالات الدفع الأقدم من ٦ شهور (المدة قابلة للتغيير من الـinput).
+# قواعد الأمان:
+#  1) مفيش مسح من غير سيكرت SUPABASE_SERVICE_ROLE_KEY.
+#  2) مفيش مسح قبل ما نتأكد إن الملف موجود جوه أحدث نسخة احتياطية مشفّرة ومقروءة فعلاً.
+#     أي ملف مش موجود في النسخة بيتساب مكانه ويتطبع تحذير.
+#  3) الوضع الافتراضي للتشغيل اليدوي dry-run: بيقول كام ملف وكام مساحة بس، من غير أي مسح.
+#  4) الشغل المجدول بيمسح فعلاً — وبنفس شرط النسخة الاحتياطية.
+
+on:
+  schedule:
+    - cron: '0 4 5 * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run يعرض الأرقام بس، purge يمسح بعد التأكد من النسخة'
+        type: choice
+        options: [dry-run, purge]
+        default: dry-run
+      months:
+        description: 'أقدم من كام شهر'
+        default: '6'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sari3-purge
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    name: تنضيف المستندات القديمة
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUCKETS: prescriptions payment-receipts
+      PROJECT_REF: qfweejmqooojsedsypen
+      MONTHS: ${{ github.event.inputs.months || '6' }}
+    steps:
+      - name: تحديد الوضع
+        env:
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SR:-}" ]; then
+            echo "::notice title=السيكرت ناقص::SUPABASE_SERVICE_ROLE_KEY مش متسجّل — التنضيف اتخطى."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "MODE=purge" >> "$GITHUB_ENV"
+          else
+            echo "MODE=${{ github.event.inputs.mode }}" >> "$GITHUB_ENV"
+          fi
+          echo "المدة: أقدم من $MONTHS شهر · الوضع: ${{ github.event_name == 'schedule' && 'purge' || github.event.inputs.mode }}"
+
+      - name: تجهيز لينك الاتصال
+        if: env.SKIP != '1'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          URL="$DB_URL"
+          if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
+            ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            echo "::add-mask::$ENC_PASS"
+            URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
+            URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
+          fi
+          echo "::add-mask::$URL"
+          echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: قايمة المرشحين للمسح
+        if: env.SKIP != '1'
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          IN=""
+          for b in $BUCKETS; do IN="$IN,'$b'"; done
+          cat > /tmp/cand.sql <<SQL
+          select bucket_id || '/' || name || '|' || coalesce((metadata->>'size')::bigint, 0)
+          from storage.objects
+          where bucket_id in (${IN#,}) and created_at < now() - interval '${MONTHS} months'
+          order by 1;
+          SQL
+          docker run --rm -e DB_URL="$DB_URL" -v /tmp/cand.sql:/tmp/cand.sql postgres:17 \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -tA -f /tmp/cand.sql > work/candidates.txt
+          CAND="$(grep -c . work/candidates.txt || true)"
+          BYTES="$(cut -d'|' -f2 work/candidates.txt | awk '{s+=$1} END {print s+0}')"
+          echo "مرشحين: $CAND ملف · $(numfmt --to=iec "${BYTES:-0}")"
+          echo "CAND=$CAND" >> "$GITHUB_ENV"
+          echo "CAND_BYTES=${BYTES:-0}" >> "$GITHUB_ENV"
+          if [ "${CAND:-0}" -eq 0 ]; then
+            echo "::notice title=مفيش حاجة قديمة::مفيش ملفات أقدم من $MONTHS شهور في الروشتات وإيصالات الدفع — مفيش أي مسح."
+          fi
+
+      - name: التأكد إن المرشحين موجودين في النسخة الاحتياطية
+        if: env.SKIP != '1' && env.CAND != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup-private") | .id' | head -1)"
+          if [ -z "$REL_ID" ]; then
+            echo "::error title=مفيش نسخة احتياطية::مفيش ريليز storage-backup-private — التنضيف اتوقف."
+            exit 1
+          fi
+          ASSET="$(gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '[.assets[] | select(.name | endswith(".enc"))] | sort_by(.created_at) | reverse | .[0].name')"
+          if [ -z "$ASSET" ] || [ "$ASSET" = "null" ]; then
+            echo "::error title=مفيش نسخة احتياطية::الريليز موجود بس من غير ملف نسخة — التنضيف اتوقف."
+            exit 1
+          fi
+          gh release download storage-backup-private --pattern "$ASSET" --dir work
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "work/$ASSET" -out work/backup.zip -pass env:SR
+          unzip -Z1 work/backup.zip | grep -v '/$' | sort > work/backup-entries.txt
+          cut -d'|' -f1 work/candidates.txt | sort > work/candidates-only.txt
+          comm -23 work/candidates-only.txt work/backup-entries.txt > work/not-backed-up.txt
+          MISSING="$(grep -c . work/not-backed-up.txt || true)"
+          if [ "${MISSING:-0}" -gt 0 ]; then
+            echo "::warning title=ملفات مش في النسخة::${MISSING} ملف مش موجود في النسخة الاحتياطية — هيتساب مكانه."
+            head -20 work/not-backed-up.txt
+          fi
+          comm -12 work/candidates-only.txt work/backup-entries.txt > work/approved.txt
+          APPROVED="$(grep -c . work/approved.txt || true)"
+          echo "موجودين في النسخة (مسموح مسحهم): $APPROVED من $CAND"
+          echo "APPROVED=$APPROVED" >> "$GITHUB_ENV"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+
+      - name: المسح (لو الوضع purge)
+        if: env.SKIP != '1' && env.CAND != '0' && env.MODE == 'purge'
+        env:
+          SR: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          REF: ${{ env.PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          if [ "${APPROVED:-0}" -eq 0 ]; then
+            echo "::notice title=مفيش مسح::مفيش ملف اتأكد إنه في النسخة — مفيش أي حاجة اتمسحت."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os, pathlib, urllib.parse, urllib.request, json
+          sr = os.environ['SR']; ref = os.environ['REF']
+          lines = [l.strip() for l in pathlib.Path('work/approved.txt').read_text(encoding='utf-8').splitlines() if l.strip()]
+          groups = {}
+          for full in lines:
+              bucket, _, name = full.partition('/')
+              groups.setdefault(bucket, []).append(name)
+          removed = 0
+          for bucket, names in groups.items():
+              for i in range(0, len(names), 100):
+                  chunk = names[i:i + 100]
+                  url = 'https://%s.supabase.co/storage/v1/object/%s' % (ref, bucket)
+                  body = json.dumps({'prefixes': chunk}).encode()
+                  req = urllib.request.Request(url, data=body, method='DELETE',
+                                               headers={'Authorization': 'Bearer ' + sr, 'apikey': sr,
+                                                        'Content-Type': 'application/json'})
+                  try:
+                      urllib.request.urlopen(req, timeout=120).read()
+                      removed += len(chunk)
+                      print('اتمسح من %s: %d' % (bucket, len(chunk)))
+                  except Exception as e:
+                      print('::error title=مسح فشل::%s :: %s' % (bucket, e))
+                      raise SystemExit(1)
+          print('إجمالي الممسوح: %d' % removed)
+          pathlib.Path('work/removed.txt').write_text(str(removed), encoding='utf-8')
+          PY
+
+      - name: التحقق بعد المسح
+        if: env.SKIP != '1' && env.CAND != '0' && env.MODE == 'purge'
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          IN=""
+          for b in $BUCKETS; do IN="$IN,'$b'"; done
+          cat > /tmp/left.sql <<SQL
+          select count(*) from storage.objects where bucket_id in (${IN#,}) and created_at < now() - interval '${MONTHS} months';
+          SQL
+          LEFT="$(docker run --rm -e DB_URL="$DB_URL" -v /tmp/left.sql:/tmp/left.sql postgres:17 \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -tA -f /tmp/left.sql)"
+          echo "باقي أقدم من $MONTHS شهور: $LEFT ملف"
+          echo "LEFT=$LEFT" >> "$GITHUB_ENV"
+
+      - name: ملخص الرن
+        if: env.SKIP != '1'
+        run: |
+          {
+            echo "### تنضيف المستندات القديمة"
+            echo ""
+            echo "- الوضع: ${MODE:-—}"
+            echo "- أقدم من: ${MONTHS} شهر"
+            echo "- مرشحين: ${CAND:-0} ملف · $(numfmt --to=iec "${CAND_BYTES:-0}")"
+            echo "- متأكدين من النسخة: ${APPROVED:-—}"
+            echo "- باقي بعد التنضيف: ${LEFT:-—}"
+            echo "- النسخة المستخدمة للتأكيد: ${ASSET:-—}"
+          } >> "$GITHUB_STEP_SUMMARY"
