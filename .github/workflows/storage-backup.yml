@@ -1,0 +1,198 @@
+name: Sari3 storage backup
+
+# نسخة شهرية من صور المنتجات (bucket: product-images) على ريليز draft.
+# الصور مش داخلة في نسخة قاعدة البيانات — النسخة دي بتاخد الملفات نفسها.
+# 1) بنجيب قايمة الملفات من storage.objects عن طريق اتصال قاعدة البيانات.
+# 2) بننزّل كل ملف من اللينك العام للباكِت (الباكِت public، مش محتاج مفتاح).
+# 3) بنتأكد إن عدد الملفات اللي اتنزلت = عدد الملفات اللي في القايمة، وإن الـzip سليم.
+# 4) بنرفع zip + بصمة sha256 على ريليز draft باسم storage-backup، وآخر ٦ نسخ بس بتتحفظ.
+
+on:
+  schedule:
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sari3-storage-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: نسخة صور المنتجات
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUCKET: product-images
+      PROJECT_REF: qfweejmqooojsedsypen
+    steps:
+      - name: تجهيز لينك الاتصال
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::error title=السيكرت SUPABASE_DB_URL ناقص::انسخ اللينك من سوبابيز: Connect ثم Session pooler."
+            exit 1
+          fi
+          URL="$DB_URL"
+          if [[ "$URL" == *"[YOUR-PASSWORD]"* || "$URL" == *"[YOUR-DATABASE-PASSWORD]"* ]]; then
+            ENC_PASS="$(jq -rn --arg p "$DB_PASS" '$p|@uri')"
+            echo "::add-mask::$ENC_PASS"
+            URL="${URL//\[YOUR-PASSWORD\]/$ENC_PASS}"
+            URL="${URL//\[YOUR-DATABASE-PASSWORD\]/$ENC_PASS}"
+          fi
+          echo "::add-mask::$URL"
+          echo "FINAL_DB_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: قايمة ملفات الباكِت
+        env:
+          DB_URL: ${{ env.FINAL_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup/files
+          cat > /tmp/list-objects.sql <<'SQL'
+          select name from storage.objects where bucket_id = :'bucket' order by name;
+          SQL
+          docker run --rm -e DB_URL="$DB_URL" -v /tmp/list-objects.sql:/tmp/list-objects.sql postgres:17 \
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -v bucket="$BUCKET" -tA -f /tmp/list-objects.sql \
+            > backup/objects.txt
+          COUNT="$(grep -c . backup/objects.txt || true)"
+          echo "ملفات في الباكِت: $COUNT"
+          if [ "${COUNT:-0}" -eq 0 ]; then
+            echo "::error title=الباكِت فاضي::مفيش ملفات في $BUCKET — النسخة اتوقفت بدل ما ترفع ملف فاضي."
+            exit 1
+          fi
+          echo "OBJECT_COUNT=$COUNT" >> "$GITHUB_ENV"
+
+      - name: تنزيل الصور والتأكد إنها كاملة
+        env:
+          REF: ${{ env.PROJECT_REF }}
+          BUCKET_NAME: ${{ env.BUCKET }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, urllib.parse, urllib.request, urllib.error, time
+          ref = os.environ['REF']; bucket = os.environ['BUCKET_NAME']
+          names = [l.strip() for l in pathlib.Path('backup/objects.txt').read_text(encoding='utf-8').splitlines() if l.strip()]
+          root = pathlib.Path('backup/files')
+          ok = fail = 0
+          failed = []
+          for name in names:
+              dest = root / name
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              url = 'https://%s.supabase.co/storage/v1/object/public/%s/%s' % (
+                  ref, bucket, urllib.parse.quote(name))
+              for attempt in range(4):
+                  try:
+                      with urllib.request.urlopen(url, timeout=120) as r:
+                          data = r.read()
+                      if not data:
+                          raise ValueError('empty body')
+                      dest.write_bytes(data)
+                      ok += 1
+                      break
+                  except Exception as e:
+                      if attempt == 3:
+                          fail += 1
+                          failed.append('%s :: %s' % (name, e))
+                      else:
+                          time.sleep(2 + attempt * 2)
+          print('اتنزّل: %d · فشل: %d' % (ok, fail))
+          pathlib.Path('backup/failed.txt').write_text('\n'.join(failed), encoding='utf-8')
+          if fail:
+              print('::error title=ملفات مش اتنزلت::%d ملف فشل تنزيله — النسخة اتوقفت عشان متبقاش ناقصة.' % fail)
+              raise SystemExit(1)
+          listed = len(names)
+          have = sum(1 for _ in root.rglob('*') if _.is_file())
+          if have != listed:
+              print('::error title=العدد مش مطابق::%d ملف اتنزل من أصل %d.' % (have, listed))
+              raise SystemExit(1)
+          print('العدد مطابق: %d ملف' % have)
+          PY
+
+      - name: ضغط النسخة والتحقق منها
+        run: |
+          set -euo pipefail
+          STAMP="$(date -u +%Y%m)"
+          NAME="sari3-${BUCKET}-${STAMP}.zip"
+          echo "ZIP_NAME=$NAME" >> "$GITHUB_ENV"
+          (cd backup/files && zip -q -r "../$NAME" .)
+          test -s "backup/$NAME"
+          unzip -t "backup/$NAME" > /dev/null
+          ENTRIES="$(unzip -Z1 "backup/$NAME" | grep -vc '/$' || true)"
+          echo "ملفات جوه الـzip: $ENTRIES"
+          if [ "$ENTRIES" != "$OBJECT_COUNT" ]; then
+            echo "::error title=الـzip ناقص::$ENTRIES ملف جوه الـzip مقابل $OBJECT_COUNT في الباكِت."
+            exit 1
+          fi
+          SIZE="$(stat -c%s "backup/$NAME")"
+          echo "حجم الـzip: $SIZE بايت"
+          if [ "$SIZE" -gt 1900000000 ]; then
+            echo "::error title=النسخة كبيرة::الـzip أكبر من حد جيت هب للأصل الواحد (٢ جيجا). لازم تتقسم قبل الرفع."
+            exit 1
+          fi
+          sha256sum "backup/$NAME" | cut -d' ' -f1 > "backup/$NAME.sha256"
+          echo "SHA=$(cat "backup/$NAME.sha256")" >> "$GITHUB_ENV"
+          echo "ENTRIES=$ENTRIES" >> "$GITHUB_ENV"
+
+      - name: تجهيز ريليز من نوع draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup") | .id' | head -1)"
+          if [ -n "$REL_ID" ]; then
+            DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '.draft')"
+            if [ "$DRAFT" != "true" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$REL_ID" -F draft=true >/dev/null
+            fi
+          else
+            gh release create storage-backup \
+              --draft \
+              --title "نسخ صور سريع (شهرية)" \
+              --notes "نسخة شهرية من صور المنتجات (bucket: product-images). ريليز draft — مش ظاهر للعامة."
+          fi
+
+      - name: رفع النسخة
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload storage-backup "backup/$ZIP_NAME" "backup/$ZIP_NAME.sha256" --clobber
+          echo "اترفعت: $ZIP_NAME"
+
+      - name: مسح الأقدم وتسيب آخر ٦ نسخ
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REL_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="storage-backup") | .id' | head -1)"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" \
+            --jq '[.assets[] | select(.name | endswith(".zip"))] | sort_by(.created_at) | reverse | .[6:] | .[].name' > old.txt
+          while read -r old_name; do
+            [ -z "$old_name" ] && continue
+            for asset in "$old_name" "$old_name.sha256"; do
+              ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq --arg n "$asset" '.assets[] | select(.name==$n) | .id')"
+              [ -n "$ID" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$ID"
+            done
+            echo "اتمسحت نسخة قديمة: $old_name"
+          done < old.txt
+          echo "عدد النسخ الحالي: $(gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" --jq '[.assets[] | select(.name | endswith(".zip"))] | length')"
+
+      - name: ملخص الرن
+        run: |
+          {
+            echo "### نسخة صور المنتجات تمت"
+            echo ""
+            echo "- الباكِت: $BUCKET"
+            echo "- الملفات في الباكِت: $OBJECT_COUNT"
+            echo "- الملفات جوه النسخة: $ENTRIES"
+            echo "- الملف: $ZIP_NAME"
+            echo "- الحجم: $(du -h "backup/$ZIP_NAME" | cut -f1)"
+            echo "- sha256: $SHA"
+            echo "- المكان: ريليز draft باسم storage-backup"
+          } >> "$GITHUB_STEP_SUMMARY"

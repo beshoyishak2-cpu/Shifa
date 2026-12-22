@@ -6,11 +6,11 @@ name: Sari3 DB backup
 # 3) فك تشفير تجريبي + مقارنة البصمة + قراءة فهرس النسخة للتأكد إنها سليمة.
 # 4) مسح الملف الأصلي (غير المشفّر) قبل الرفع.
 # 5) الرفع على ريليز من نوع draft — الـdraft مش ظاهر للعامة وأصوله مش متاحة للتنزيل
-#    غير لحساب عنده صلاحية على المستودع. آخر ٨ نسخ بتتحفظ.
+#    غير لحساب عنده صلاحية على المستودع. آخر ٣٠ نسخة بتتحفظ.
 
 on:
   schedule:
-    - cron: '0 2 * * 5'
+    - cron: '0 2 * * *'
     - cron: '0 6 * * *'
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   backup:
     name: نسخة احتياطية مشفّرة
-    if: github.event_name != 'schedule' || github.event.schedule == '0 2 * * 5'
+    if: github.event_name != 'schedule' || github.event.schedule == '0 2 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -117,7 +117,7 @@ jobs:
             gh release create db-backup \
               --draft \
               --title "نسخ قاعدة بيانات سريع (مشفّرة)" \
-              --notes "نسخ أسبوعية مشفّرة AES-256 لقاعدة بيانات سريع. محتاجة كلمة سر قاعدة البيانات لفك التشفير."
+              --notes "نسخ يومية مشفّرة AES-256 لقاعدة بيانات سريع. محتاجة كلمة سر قاعدة البيانات لفك التشفير."
           fi
 
       - name: رفع النسخة المشفّرة
@@ -129,7 +129,7 @@ jobs:
           gh release upload db-backup "backup/$ENC_FILE" --clobber
           echo "اترفعت: $ENC_FILE"
 
-      - name: مسح الأقدم وتسيب آخر ٨ نسخ
+      - name: مسح الأقدم وتسيب آخر ٣٠ نسخة
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -140,7 +140,7 @@ jobs:
             exit 1
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/$REL_ID" \
-            --jq '.assets | sort_by(.created_at) | reverse | .[8:] | .[].id' > old-assets.txt
+            --jq '.assets | sort_by(.created_at) | reverse | .[30:] | .[].id' > old-assets.txt
           while read -r asset_id; do
             if [ -z "$asset_id" ]; then
               continue
