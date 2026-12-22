@@ -94,6 +94,7 @@ jobs:
           python3 app-overlay/patch-archive-349.py
           python3 app-overlay/patch-menu-350.py
           python3 app-overlay/patch-ops-351.py
+          python3 app-overlay/patch-fgs-track.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"
@@ -190,6 +191,15 @@ jobs:
       - run: python3 app-overlay/patch-android-location-permissions.py
       - name: Prepare Android for background location tracking
         run: python3 app-overlay/patch-android-background-location.py
+      - name: Add the native tracking service that survives the app being closed
+        run: python3 app-overlay/patch-android-fgs-track.py
+      - name: Test the background tracking logic
+        run: |
+          mkdir -p /tmp/saree-track-test
+          CORE="$(find android/app/src/main/java -name SareeTrackCore.java | head -1)"
+          test -n "$CORE"
+          javac -d /tmp/saree-track-test "$CORE" app-overlay/SareeTrackCoreTest.java
+          java -cp /tmp/saree-track-test com.sari3.app.SareeTrackCoreTest
       - name: Make notification taps open the order (cold start too)
         run: python3 app-overlay/patch-android-notification-tap.py
       - run: npx cap sync android
@@ -212,6 +222,21 @@ jobs:
           PY
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Verify the tracking service is inside the built app
+        run: |
+          MERGED="$(find android/app/build/intermediates -name AndroidManifest.xml -path '*debug*' | head -1)"
+          test -n "$MERGED"
+          echo "merged manifest: $MERGED"
+          grep -q 'SareeTrackService' "$MERGED"
+          grep -q 'android:stopWithTask="false"' "$MERGED"
+          grep -q 'foregroundServiceType="location"' "$MERGED"
+          grep -q 'android.permission.FOREGROUND_SERVICE_LOCATION' "$MERGED"
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -p "$APK" classes.dex > /tmp/saree-classes.dex
+          grep -q 'SareeTrackService' /tmp/saree-classes.dex
+          grep -q 'SareeTrackPlugin' /tmp/saree-classes.dex
+          echo 'tracking service is declared and compiled into the apk'
       - name: Publish public debug APK release
         uses: softprops/action-gh-release@v2
         with:
