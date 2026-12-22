@@ -45,7 +45,7 @@ IMPORT_STATE = """
     const errs: string[] = [];
     lines.forEach((line, i) => {
       const c = line.split(delim).map(x => x.trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
-      if (i === 0 && !isFinite(Number(String(c[1] || '').replace(/[^\\d.]/g, '')))) return;
+      if (i === 0 && !/\\d/.test(String(c[1] || ''))) return;
       const name = String(c[0] || '').trim();
       const price = Number(String(c[1] || '').replace(/[^\\d.]/g, ''));
       if (!name) { errs.push('صف ' + (i + 1) + ': الاسم فاضي'); return; }
