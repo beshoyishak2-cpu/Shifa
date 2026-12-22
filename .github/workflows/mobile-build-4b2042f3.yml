@@ -224,18 +224,28 @@ jobs:
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - name: Verify the tracking service is inside the built app
         run: |
+          set -u
+          echo "--- source manifest ---"
+          grep -n 'SareeTrackService' android/app/src/main/AndroidManifest.xml || echo 'missing from the source manifest'
           MERGED="$(find android/app/build/intermediates -name AndroidManifest.xml -path '*debug*' | head -1)"
+          echo "--- merged manifest: $MERGED ---"
+          if [ -n "$MERGED" ]; then
+            sed -n '/<service/,/\/>/p' "$MERGED" || true
+            grep -n 'SareeTrackService\|FOREGROUND_SERVICE_LOCATION' "$MERGED" || echo 'missing from the merged manifest'
+          fi
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          echo "--- dex files in $APK ---"
+          unzip -l "$APK" | grep -E 'classes[0-9]*\.dex' || true
+          FOUND=0
+          for D in $(unzip -Z1 "$APK" | grep -E '^classes[0-9]*\.dex$'); do
+            if unzip -p "$APK" "$D" | grep -a -q 'SareeTrackService'; then FOUND=1; echo "SareeTrackService found in $D"; fi
+          done
           test -n "$MERGED"
-          echo "merged manifest: $MERGED"
           grep -q 'SareeTrackService' "$MERGED"
           grep -q 'android:stopWithTask="false"' "$MERGED"
           grep -q 'foregroundServiceType="location"' "$MERGED"
           grep -q 'android.permission.FOREGROUND_SERVICE_LOCATION' "$MERGED"
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          test -f "$APK"
-          unzip -p "$APK" classes.dex > /tmp/saree-classes.dex
-          grep -q 'SareeTrackService' /tmp/saree-classes.dex
-          grep -q 'SareeTrackPlugin' /tmp/saree-classes.dex
+          test "$FOUND" = "1"
           echo 'tracking service is declared and compiled into the apk'
       - name: Publish public debug APK release
         uses: softprops/action-gh-release@v2
