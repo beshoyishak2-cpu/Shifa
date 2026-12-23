@@ -96,6 +96,7 @@ jobs:
           python3 app-overlay/patch-ops-351.py
           python3 app-overlay/patch-merchant-352.py
           python3 app-overlay/patch-audit-353.py
+          python3 app-overlay/patch-addresses-355.py
           python3 app-overlay/patch-fgs-track.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
