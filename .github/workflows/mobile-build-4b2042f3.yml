@@ -317,7 +317,7 @@ jobs:
           if ! "$APKSIGNER" verify "$APK"; then echo "release APK is not signed correctly, refusing to publish"; exit 1; fi
           # 356: البصمة المتوقعة لمفتاح الرفع — لو المفتاح اتغيّر، البناء بيفشل بدل ما ينشر نسخة مش هتركب فوق اللي متسطّب
           EXPECTED_CERT="0b64bd1cab1e877bda82525cad59eab88579c2650f83ecb53ba45edeff5c4ec3"
-          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':\r' | tr 'A-F' 'a-f' | tr -d '[:space:]')"
+          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: *//p' | head -1 | tr -d ':\r' | tr 'A-F' 'a-f' | tr -d '[:space:]')"
           echo "expected signing cert: $EXPECTED_CERT"
           echo "actual signing cert:   $ACTUAL_CERT"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
