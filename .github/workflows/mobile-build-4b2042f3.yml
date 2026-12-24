@@ -97,6 +97,8 @@ jobs:
           python3 app-overlay/patch-merchant-352.py
           python3 app-overlay/patch-audit-353.py
           python3 app-overlay/patch-addresses-355.py
+          python3 app-overlay/patch-issue-row-358.py
+          python3 app-overlay/patch-app-repaint-360.py
           python3 app-overlay/patch-fgs-track.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
@@ -250,6 +252,18 @@ jobs:
           grep -q 'android.permission.FOREGROUND_SERVICE_LOCATION' "$MERGED"
           test "$FOUND" = "1"
           echo 'tracking service is declared and compiled into the apk'
+      - name: Publish public debug APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: saree-debug-${{ github.run_number }}
+          name: Saree debug APK #${{ github.run_number }}
+          body: |
+            Automated debug APK build for testing. This is not a store release.
+          prerelease: true
+          draft: false
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Check Android signing secrets
         id: signing
         env:
