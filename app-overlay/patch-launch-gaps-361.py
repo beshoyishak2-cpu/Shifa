@@ -38,6 +38,13 @@ else:
         raise SystemExit('361: issue row anchor not found')
     s = s.replace(old_row, new_row, 1)
 
+    # ٢ب) رأس البروفايل: سطر الدور مش مكرر للزائر (اللي فوقه بيقول «لسه مسجلش الدخول»)
+    old_role = "<p className=\"saree-role-label\">{signedInPhone?'مسجل كـ: عميل':'غير مسجل الدخول'}</p>"
+    new_role = "{signedInPhone?<p className=\"saree-role-label\">مسجل كـ: عميل</p>:null}"
+    if old_role not in s:
+        raise SystemExit('361: role label anchor not found')
+    s = s.replace(old_role, new_role, 1)
+
     # ٣) تابات العميل: «complaint» بدل «issue-log» (السجل التقني مش مسار عميل)
     old_tabs = "customer:['home','search','cart','orders','errand','prescription','my-rx','doctors','support','referral','profile','wallet','issue-log']"
     new_tabs = "customer:['home','search','cart','orders','errand','prescription','my-rx','doctors','support','referral','profile','wallet','complaint']"
@@ -114,10 +121,15 @@ else:
         raise SystemExit('361: addresses title anchor not found')
     a = a.replace(old_t, new_t, 1)
     old_sub = '<p className="s3ad-sub">اختار العنوان الافتراضي، وهو اللي بيتحط لوحده في الشيك أوت.</p>'
-    new_sub = '{signedIn?<p className="s3ad-sub">اختار العنوان الافتراضي، وهو اللي بيتحط لوحده في الشيك أوت.</p>:<p className="s3ad-sub">سجّل دخولك الأول عشان نحفظ عناوينك على حسابك وتلاقيها على أي موبايل.</p>}'
+    new_sub = '{signedIn?<p className="s3ad-sub">اختار العنوان الافتراضي، وهو اللي بيتحط لوحده في الشيك أوت.</p>:null}'
     if old_sub not in a:
         raise SystemExit('361: addresses sub anchor not found')
     a = a.replace(old_sub, new_sub, 1)
+    old_note = '<div className="s3ad-note">العنوان اللي عليه «الافتراضي» هو اللي بيتحط لوحده وقت الطلب — وتقدر تغيّره من «تعديل».</div>'
+    new_note = '{signedIn?<div className="s3ad-note">العنوان اللي عليه «الافتراضي» هو اللي بيتحط لوحده وقت الطلب — وتقدر تغيّره من «تعديل».</div>:null}'
+    if old_note not in a:
+        raise SystemExit('361: addresses note anchor not found')
+    a = a.replace(old_note, new_note, 1)
     ADDR.write_text(a, encoding='utf-8')
     print('361: SareeAddresses.tsx patched')
 
