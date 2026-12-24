@@ -39,15 +39,43 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_a8Ys0LNdf7UcT6c6lH1KOg_gkXb0X_i
         run: |
           set -euo pipefail
+          # أقسام الإطلاق العامة بس هي اللي بتتحسب هنا: صفوف merchant_id IS NULL.
+          # أقسام منيو المتاجر بتتسجل في نفس الجدول بصفوف مربوطة بـmerchant_id، والتطبيق بيقراها
+          # مقصوصة على المتجر نفسه، فمش جزء من أقسام الإطلاق ومينفعش تتحسب معاها.
           curl --fail --silent --show-error \
-            "$SUPABASE_URL/rest/v1/categories?select=id,name_ar,slug,sort_order&is_active=eq.true&order=sort_order.asc" \
+            "$SUPABASE_URL/rest/v1/categories?select=id,name_ar,slug,sort_order,merchant_id&is_active=eq.true&merchant_id=is.null&order=sort_order.asc" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
             -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
             -o /tmp/shifa-categories.json
           node -e '
-            const rows = JSON.parse(require("fs").readFileSync("/tmp/shifa-categories.json", "utf8"));
-            console.log("Live category rows:", rows.length);
-            console.log(rows.map(row => row.name_ar).join("، "));
-            if (rows.length !== 6) process.exit(1);
+            const fs = require("fs");
+            const rows = JSON.parse(fs.readFileSync("/tmp/shifa-categories.json", "utf8"));
+            const expected = ["restaurants", "cafes", "supermarkets", "vegetables-fruits", "pharmacies", "private-rides"];
+            console.log("Live global launch categories:", rows.length);
+            console.log(rows.map(r => r.name_ar + " (" + r.slug + ")").join("، "));
+            if (rows.some(r => r.merchant_id)) {
+              console.error("a merchant menu section leaked into the global launch list");
+              process.exit(1);
+            }
+            if (rows.length !== expected.length) {
+              console.error("expected " + expected.length + " global launch categories, got " + rows.length);
+              process.exit(1);
+            }
+            const got = rows.map(r => r.slug).sort();
+            const want = expected.slice().sort();
+            if (JSON.stringify(got) !== JSON.stringify(want)) {
+              console.error("global launch category slugs changed: " + got.join(","));
+              process.exit(1);
+            }
           '
-          echo "Supabase Data API returned all six active Mallawi launch categories."
+          # أقسام منيو المتاجر منفصلة: بنقراها للتأكيد إنها موجودة ومربوطة بمتجر، من غير ما تتحسب في أقسام الإطلاق
+          curl --fail --silent --show-error \
+            "$SUPABASE_URL/rest/v1/categories?select=id&is_active=eq.true&merchant_id=not.is.null" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -o /tmp/shifa-store-sections.json
+          node -e '
+            const rows = JSON.parse(require("fs").readFileSync("/tmp/shifa-store-sections.json", "utf8"));
+            console.log("Merchant menu sections (separate from launch categories):", rows.length);
+          '
+          echo "Supabase Data API returned the six active Mallawi launch categories."
