@@ -109,7 +109,7 @@ jobs:
           python3 app-overlay/patch-button-dot-368.py
           python3 app-overlay/patch-button-tier2-369.py
           python3 app-overlay/patch-fgs-track.py
-          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-location-intro-373.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='cbf1aae5fe423eb2236845a363c43e037ad92362'; pathlib.Path('/tmp/patch-location-intro-373.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-location-intro-373.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='c05ea832ff3170201dfaab33ff9589cdd4680155'; pathlib.Path('/tmp/patch-location-intro-373.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-location-intro-373.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
