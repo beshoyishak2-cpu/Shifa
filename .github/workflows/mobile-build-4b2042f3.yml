@@ -154,6 +154,8 @@ jobs:
           python3 /tmp/patch-build330.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build331.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='e7343d370e1df45c16e9724aa6579a355aa24bcd'; pathlib.Path('/tmp/patch-build331.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build331.py
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build335.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='3816e8d4ad606af2a8bb81ef0385778fb1deaaf7'; pathlib.Path('/tmp/patch-build335.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 /tmp/patch-build335.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build334.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='810f04c8fb105603df5d88a855c08ae8aa5ff0ac'; pathlib.Path('/tmp/patch-build334.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build334.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build333.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='5dc90d50db9a6945ddff5772a02f7c6220947330'; pathlib.Path('/tmp/patch-build333.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
