@@ -113,6 +113,8 @@ jobs:
           python3 /tmp/patch-location-intro-373.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-multicity-376.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='29dca90ca4a6769f5a954399fc68523e6c5979c2'; pathlib.Path('/tmp/patch-multicity-376.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-multicity-376.py
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-authscreen-313.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='c4ac1cb65b28b135f68311b00225c38bfddc274b'; pathlib.Path('/tmp/patch-authscreen-313.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 /tmp/patch-authscreen-313.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"
