@@ -71,6 +71,7 @@ jobs:
           python3 app-overlay/patch-admin-theme.py
           python3 app-overlay/patch-splash-theme.py
           python3 app-overlay/patch-splash-316.py
+          python3 app-overlay/patch-splash-316.py
           python3 app-overlay/patch-pull-to-refresh.py
           python3 app-overlay/patch-build310-fixes.py
           python3 app-overlay/patch-screens-311.py
@@ -122,6 +123,8 @@ jobs:
           python3 /tmp/patch-build315.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build316.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='f9ed3d210ec07964a0eb435c730d293faf52274e'; pathlib.Path('/tmp/patch-build316.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build316.py
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build317.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='a8abb27b9a219c5930b3c7c235a91e7002db8fab'; pathlib.Path('/tmp/patch-build317.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 /tmp/patch-build317.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"
