@@ -266,7 +266,11 @@ jobs:
               exit 1
             fi
             cp app-overlay/google-services.json android/app/google-services.json
+            if [ -f app-overlay/patch-android-google-services.py ]; then
             python3 app-overlay/patch-android-google-services.py
+          else
+            echo "::warning::no google-services gradle patch script in the repo; the config file is copied as is"
+          fi
           else
             echo "::warning::app-overlay/google-services.json is missing - push notifications will not work in this build"
           fi
