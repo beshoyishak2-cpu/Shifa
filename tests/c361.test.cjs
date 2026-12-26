@@ -18,7 +18,7 @@ test('361 الزائر بيشوف «زائر · لسه مسجلش الدخول»
   const head=(a.match(/saree-profile-head[\s\S]{0,400}/)||[''])[0];
   assert.ok(head.includes("'زائر'"),'رأس البروفايل بيعرض «زائر»');
   assert.ok(head.includes('لسه مسجلش الدخول'),'وبيقول إنه مش مسجل الدخول');
-  assert.ok(head.includes('signedInPhone?'),'البيانات الحقيقية بتظهر بس بعد تسجيل الدخول');
+  assert.ok(head.includes('(signedInPhone||currentUserId)?'),'البيانات الحقيقية بتظهر بس بعد تسجيل الدخول');
 });
 test('361 نداء saree_expire_offers محمي بجلسة (كان 401 على كل تحميل)',()=>{
   const o=read('src/SareeOffers.tsx');

@@ -74,6 +74,7 @@ jobs:
           python3 app-overlay/patch-splash-316.py
           python3 app-overlay/patch-splash-316.py
           python3 app-overlay/patch-pull-to-refresh.py
+          python3 app-overlay/patch-fgs-track.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build315.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='85f38eeba00e17dbac66a283bf3ca4fe4ea09a4e'; pathlib.Path('/tmp/patch-build315.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build315.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build316.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='f9ed3d210ec07964a0eb435c730d293faf52274e'; pathlib.Path('/tmp/patch-build316.py').write_bytes(gzip.decompress(base64.b64decode(b)))"

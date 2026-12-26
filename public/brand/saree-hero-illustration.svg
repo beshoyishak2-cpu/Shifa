@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" role="img" aria-labelledby="title">
+<title id="title">بيت ومندوب سريع على سكوتر بيوصل طلب</title>
+<g fill="none" stroke="#141B0D" stroke-linecap="round" stroke-linejoin="round">
+<path d="M286 100c0-20 16-34 36-34 6-14 22-24 40-20 16 4 27 18 25 34 11 4 18 12 18 21 0 6-4 9-10 9h-99c-6 0-10-4-10-10z" fill="#EAF7C9" stroke="none" opacity=".85"/>
+<rect x="70" y="250" width="210" height="155" fill="#fff" stroke-width="16"/>
+<path d="M52 252 175 142l123 110" fill="#A8E02A" stroke-width="16"/>
+<path d="M245 205v-45h32v70" fill="#fff" stroke-width="14"/>
+<circle cx="122" cy="302" r="24" fill="#F1FAD3" stroke-width="12"/>
+<path d="M122 278v48M98 302h48" stroke-width="9"/>
+<rect x="198" y="308" width="60" height="97" rx="8" fill="#6FCB00" stroke-width="12"/>
+<circle cx="246" cy="356" r="5" fill="#141B0D" stroke="none"/>
+<path d="M52 405v-26h42v26z" fill="#6FCB00" stroke-width="10"/>
+<path d="M73 379c0-22-12-32-26-34 0 19 9 30 26 34z" fill="#A8E02A" stroke-width="8"/>
+<path d="M73 379c0-22 12-32 26-34 0 19-9 30-26 34z" fill="#A8E02A" stroke-width="8"/>
+<path d="M420 60h120a16 16 0 0 1 16 16v48a16 16 0 0 1-16 16h-56l-24 20v-20h-40a16 16 0 0 1-16-16V76a16 16 0 0 1 16-16z" fill="#fff" stroke-width="12"/>
+<rect x="452" y="84" width="44" height="38" rx="6" fill="#F1FAD3" stroke-width="8"/>
+<path d="M474 84v38M452 100h44" stroke-width="7"/>
+<ellipse cx="335" cy="422" rx="40" ry="6" fill="#EAF7C9" stroke="none"/>
+<ellipse cx="480" cy="422" rx="40" ry="6" fill="#EAF7C9" stroke="none"/>
+<rect x="486" y="238" width="76" height="70" rx="10" fill="#D6F08A" stroke-width="14"/>
+<path d="M486 266h76M524 238v70" stroke-width="10"/>
+<circle cx="335" cy="388" r="30" fill="#fff" stroke-width="14"/>
+<circle cx="335" cy="388" r="7" fill="#141B0D" stroke="none"/>
+<circle cx="480" cy="388" r="30" fill="#fff" stroke-width="14"/>
+<circle cx="480" cy="388" r="7" fill="#141B0D" stroke="none"/>
+<rect x="350" y="350" width="100" height="16" rx="8" fill="#6FCB00" stroke-width="10"/>
+<path d="M452 306C470 330 480 356 480 386" stroke-width="22"/>
+<path d="M452 306C470 330 480 356 480 386" stroke="#6FCB00" stroke-width="12"/>
+<path d="M352 356C344 330 346 304 356 282" stroke-width="22"/>
+<path d="M352 356C344 330 346 304 356 282" stroke="#6FCB00" stroke-width="12"/>
+<rect x="443" y="288" width="72" height="18" rx="9" fill="#141B0D" stroke="none"/>
+<path d="M336 268 376 282" stroke-width="12"/>
+<circle cx="346" cy="300" r="9" fill="#F1FAD3" stroke-width="8"/>
+<path d="M450 294 424 208" stroke-width="34"/>
+<path d="M450 294 424 208" stroke="#6FCB00" stroke-width="24"/>
+<path d="M448 296C425 306 408 314 400 324L412 356" stroke-width="20"/>
+<path d="M448 296C425 306 408 314 400 324L412 356" stroke="#6FCB00" stroke-width="11"/>
+<path d="M404 356h20" stroke-width="10"/>
+<path d="M424 220C402 236 380 254 358 272" stroke-width="18"/>
+<path d="M424 220C402 236 380 254 358 272" stroke="#6FCB00" stroke-width="10"/>
+<circle cx="416" cy="182" r="24" fill="#fff" stroke-width="12"/>
+<path d="M392 181a24 24 0 0 1 48 0z" fill="#6FCB00" stroke-width="10"/>
+<circle cx="407" cy="187" r="3.5" fill="#141B0D" stroke="none"/>
+</g>
+</svg>
+
