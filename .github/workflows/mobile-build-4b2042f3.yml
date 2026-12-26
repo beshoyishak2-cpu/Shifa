@@ -23,6 +23,9 @@ jobs:
           unzip -q 'Shifa-MVP-Project(2).zip' -d /tmp/shifa-src
           test -f /tmp/shifa-src/Shifa/package.json
           cp -a /tmp/shifa-src/Shifa/. .
+          # the archive is an older skeleton: keep the repo dependency list (Capacitor 8, sentry)
+          git checkout -- package.json
+          if [ -f package-lock.json ]; then git checkout -- package-lock.json; fi
           python3 app-overlay/patch-branding.py
           python3 app-overlay/patch-ui.py
           cp app-overlay/LocationSystem.tsx src/LocationSystem.tsx
