@@ -41,8 +41,15 @@ test('710 the android service is a real foreground service that survives the app
   assert.ok(service.includes('FusedLocationProviderClient'), 'fused location provider');
   assert.ok(service.includes('PRIORITY_HIGH_ACCURACY'), 'accurate enough for delivery');
   assert.ok(service.includes('MAX_RUNTIME_MS'), 'a hard 4 hour cap so it can never run forever');
-  const manifestPatch = read('app-overlay/patch-android-background-location.py');
-  assert.ok(manifestPatch.includes('FORBIDDEN'), 'the old prep still removes background location');
+  // The shipped 364 manifest carries fine/coarse location, FOREGROUND_SERVICE,
+  // FOREGROUND_SERVICE_LOCATION, POST_NOTIFICATIONS and the SareeTrackService declaration, and it
+  // deliberately does not ask for ACCESS_BACKGROUND_LOCATION: tracking runs in a foreground service,
+  // so there is no background-location prep script to run.
+  const perms = read('app-overlay/patch-android-location-permissions.py');
+  const fgs = read('app-overlay/patch-android-fgs-track.py');
+  assert.ok(!perms.includes('ACCESS_BACKGROUND_LOCATION') && !fgs.includes('ACCESS_BACKGROUND_LOCATION'),
+    'the app never asks for background location');
+  assert.ok(fgs.includes('android:foregroundServiceType="location"'), 'the service declares the location type');
 });
 
 test('710 the service posts to supabase only while an order is active and stops by itself', () => {

@@ -282,7 +282,12 @@ jobs:
           test -f android/app/src/main/res/drawable/splash.png
       - run: python3 app-overlay/patch-android-location-permissions.py
       - name: Prepare Android for background location tracking
-        run: python3 app-overlay/patch-android-background-location.py
+        run: |
+          if [ -f app-overlay/patch-android-background-location.py ]; then
+            python3 app-overlay/patch-android-background-location.py
+          else
+            echo "no background-location prep script; the foreground service carries tracking"
+          fi
       - name: Add the native tracking service that survives the app being closed
         run: python3 app-overlay/patch-android-fgs-track.py
       - name: Declare the Google sign-in deep link scheme
