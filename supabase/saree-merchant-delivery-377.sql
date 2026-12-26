@@ -122,3 +122,54 @@ begin
 
   return v_n;
 end $function$;
+
+-- ٦) التاجر يقفل طلبه اللي بيتوصّل من المتجر (ومايقدرش يقفل طلب مندوب)
+create or replace function private.transition_shifa_order(p_order_id uuid, p_next_status shifa_order_status)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  v_order public.orders%rowtype;
+  v_is_admin boolean;
+  v_is_merchant boolean;
+begin
+  if auth.uid() is null then raise exception 'authentication required'; end if;
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found then raise exception 'order not found'; end if;
+
+  v_is_admin := public.shifa_is_admin();
+  v_is_merchant := public.shifa_is_merchant_member(v_order.merchant_id);
+
+  if v_is_admin then
+    if v_order.status::text in ('delivered','cancelled') then
+      raise exception 'طلب منتهي لا يمكن تغيير حالته';
+    end if;
+    if p_next_status::text in ('accepted','preparing','ready_for_pickup','picked_up','delivered','cancelled') then
+      update public.orders set status = p_next_status, updated_at = now() where id = p_order_id;
+    else
+      raise exception 'invalid status transition or insufficient permissions';
+    end if;
+  elsif v_is_merchant and (
+    (v_order.status = 'pending' and p_next_status in ('accepted','cancelled')) or
+    (v_order.status = 'accepted' and p_next_status in ('preparing','cancelled')) or
+    (v_order.status = 'preparing' and p_next_status = 'ready_for_pickup')
+  ) then
+    update public.orders set status = p_next_status, updated_at = now() where id = p_order_id;
+  elsif v_is_merchant and coalesce(v_order.delivery_by,'courier') = 'merchant' and p_next_status = 'delivered'
+        and v_order.status::text in ('accepted','preparing','ready_for_pickup') then
+    update public.orders set status = p_next_status, updated_at = now() where id = p_order_id;
+  elsif v_order.courier_id = auth.uid() and (
+    (v_order.status = 'ready_for_pickup' and p_next_status = 'picked_up') or
+    (v_order.status = 'picked_up' and p_next_status = 'delivered')
+  ) then
+    update public.orders set status = p_next_status, updated_at = now() where id = p_order_id;
+  else
+    raise exception 'invalid status transition or insufficient permissions';
+  end if;
+
+  insert into public.order_status_events(order_id, changed_by, old_status, new_status)
+  values (p_order_id, auth.uid(), v_order.status, p_next_status);
+end;
+$function$;

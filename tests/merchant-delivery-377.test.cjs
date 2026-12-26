@@ -53,3 +53,9 @@ test('377 the admin home carries the third switch', () => {
   assert.ok(home.includes('التوصيل من المتجر لو مفيش مندوب'));
   assert.ok(app.includes('mdFallback={mdFallback} onToggleMd={()=>void s3SetMdFallback(!mdFallback)}'));
 });
+
+test('377 the merchant card carries the strip and the handover button', () => {
+  assert.ok(app.includes("{o.deliveryBy==='merchant'&&<div className=\"s3-md-strip\"><span>مفيش مندوب متاح — وصّل انت</span></div>}"), 'card strip');
+  assert.ok(app.includes("const primaryOf=(o:Order)=>{if(o.deliveryBy==='merchant'&&o.status!=='تم التسليم'&&o.status!=='ملغي')return <button className=\"s3mo-pri\""), 'handover replaces request-courier');
+  assert.ok(sql.includes("elsif v_is_merchant and coalesce(v_order.delivery_by,'courier') = 'merchant' and p_next_status = 'delivered'"), 'merchant may close its own merchant order');
+});
