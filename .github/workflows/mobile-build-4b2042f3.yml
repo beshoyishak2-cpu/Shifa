@@ -243,6 +243,8 @@ jobs:
           python3 app-overlay/patch-colors-410-fixes.py
           python3 app-overlay/patch-colors-411-rgba.py
           python3 app-overlay/patch-colors-412-muted.py
+          python3 app-overlay/patch-colors-413-muted-all.py
+          python3 app-overlay/patch-merchant-menu-402.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
