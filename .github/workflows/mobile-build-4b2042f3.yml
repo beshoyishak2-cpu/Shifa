@@ -197,7 +197,7 @@ jobs:
           python3 /tmp/patch-build375.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build376.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='fff89bd00321e61e89a8e0632e08a63dda59fdc4'; pathlib.Path('/tmp/patch-build376.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build376.py
-          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-merchant-delivery-377.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='5c9d30354251bdfbedf0cd61019fb9f79bffded9'; pathlib.Path('/tmp/patch-merchant-delivery-377.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-merchant-delivery-377.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='4ab6f181b51b6c1b1e8710adb94da2518c1cb288'; pathlib.Path('/tmp/patch-merchant-delivery-377.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-merchant-delivery-377.py
           python3 app-overlay/patch-fgs-track.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
