@@ -17,6 +17,7 @@ def main() -> int:
         orig = t
         # merchant menu: back to the plain formatter
         t = t.replace("{String(money(p.price)).split('').map(c=>/[0-9]/.test(c)?String.fromCharCode(0x0660+Number(c)):c).join('')}", "{money(p.price)}")
+        t = t.replace("{s3money(p.price)}", "{money(p.price)}")
         t = t.replace("{s3ar(money(p.price))}", "{money(p.price)}")
         t = t.replace("{s3ar(sareePlural(items.length))}", "{sareePlural(items.length)}")
         t = t.replace("{s3ar(sareePlural(__loose.length))}", "{sareePlural(__loose.length)}")
