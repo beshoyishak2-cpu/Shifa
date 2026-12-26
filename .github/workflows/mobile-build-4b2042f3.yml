@@ -182,6 +182,8 @@ jobs:
           python3 /tmp/patch-build367.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build368.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='d9fa35a01bcda0b94bbcee9e7520a7cd2e675a55'; pathlib.Path('/tmp/patch-build368.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build368.py
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build370.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='98b9ba14190770e8e54b3edcd26268ef5c12d9fe'; pathlib.Path('/tmp/patch-build370.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 /tmp/patch-build370.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
           npm pkg set "dependencies.@capacitor/core=^8.0.0"
