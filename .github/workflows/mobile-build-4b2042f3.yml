@@ -234,6 +234,13 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm install --no-audit --no-fund --save-dev @types/react @types/react-dom
+      - name: Apply the approved colour palette (colours only, no layout)
+        run: |
+          python3 app-overlay/patch-colors-407-css.py
+          python3 app-overlay/patch-colors-408-app.py
+          python3 app-overlay/patch-colors-408b-tests.py
+          python3 app-overlay/patch-colors-409-decisions.py
+          python3 app-overlay/patch-colors-410-fixes.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
