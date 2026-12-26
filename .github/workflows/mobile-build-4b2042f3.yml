@@ -218,7 +218,7 @@ jobs:
           python3 /tmp/patch-build363.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build364.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='64b5809fe8307141a5d1588bd672b4e31ccc62e4'; pathlib.Path('/tmp/patch-build364.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build364.py
-          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build365.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='9784c5627c26e05261bfa066d11f36b89058a4a2'; pathlib.Path('/tmp/patch-build364.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build365.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='9784c5627c26e05261bfa066d11f36b89058a4a2'; pathlib.Path('/tmp/patch-build365.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build365.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
