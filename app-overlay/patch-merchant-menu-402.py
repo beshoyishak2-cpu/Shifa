@@ -9,16 +9,16 @@ import pathlib, sys
 APP = pathlib.Path('src/App.tsx')
 CSS = pathlib.Path('src/style.css')
 
-STATE = """const [openSection,setOpenSection]=useState<string|null>((merchantSections[0]&&merchantSections[0].id)||null);
+STATE = """const [openSection,setOpenSection]=useState<string|null>(null);
  const [newSectionOpen,setNewSectionOpen]=useState(false);
  const sareePlural=(n:number)=>{if(n===0)return 'مفيش منتجات';if(n===1)return 'منتج واحد';if(n===2)return 'منتجان';return sareeDigits(String(n))+(n<=10?' منتجات':' منتج');};
  """
 
 NEW = """{role==='merchant'&&tab==='inventory'&&<><h1 className="s3mm-title">المنيو والأقسام</h1>
- <div className="s3mm-sub">{stores.find(x=>x.id===merchantIds[0])?.name||'متجرك'} · {sareeDigits(String(menuItems.length))} منتج</div>
+ <div className="s3mm-sub">{stores.find(x=>x.id===merchantIds[0])?.name||'متجرك'} · {sareePlural(products.filter(p=>merchantIds.includes(p.storeId)).length)}</div>
  <div className="panel-head" style={{marginBottom:6}}><span className="muted">تصدير المنيو يطلع ملف CSV بيفتح في إكسل</span><button type="button" className="outline" onClick={()=>exportMenuCsv()}>تصدير المنيو CSV</button></div>
  <section className="s3mm-list">
-  {merchantSections.map(sec=>{const items=products.filter(p=>p.storeId===merchantIds[0]&&String(p.sectionId||'')===sec.id);const open=openSection===sec.id;return <div className={'s3mm-sec'+(open?' on':'')} key={sec.id}>
+  {(()=>{const __all=products.filter(p=>p.storeId===merchantIds[0]);const __nonEmpty=merchantSections.map(s2=>__all.some(p=>String(p.sectionId||'')===s2.id));const __first=__nonEmpty.indexOf(true);return merchantSections.map((sec,secIdx)=>{const items=__all.filter(p=>String(p.sectionId||'')===sec.id);const open=openSection===null?(secIdx===__first):openSection===sec.id;return <div className={'s3mm-sec'+(open?' on':'')} key={sec.id}>
    <div className="s3mm-head" onClick={()=>setOpenSection(open?null:sec.id)}>
     <ChevronLeft size={16} className={'s3mm-chev'+(open?' on':'')}/>
     <b>{sec.name}</b>
@@ -31,7 +31,19 @@ NEW = """{role==='merchant'&&tab==='inventory'&&<><h1 className="s3mm-title">ا�
      <div className="s3mm-info"><b>{p.name}</b><small><SareePrice id={p.id} price={p.price}/></small></div>
      <span className="s3mm-thumb">{p.imageUrl?<img src={p.imageUrl} alt="" loading="lazy" decoding="async"/>:(p.emoji||'🍽')}</span>
     </div>)}{!items.length&&<div className="s3mm-empty">مفيش منتجات في القسم ده.</div>}</div>}
-   </div>;})}
+   </div>;})})()}
+  {(()=>{const __all=products.filter(p=>p.storeId===merchantIds[0]);const __loose=__all.filter(p=>!merchantSections.some(s2=>String(s2.id)===String(p.sectionId||'')));if(!__loose.length)return null;const __any=merchantSections.some(s2=>__all.some(p=>String(p.sectionId||'')===s2.id));const open=openSection==='__loose'||(openSection===null&&!__any);return <div className={'s3mm-sec'+(open?' on':'')}>
+   <div className="s3mm-head" onClick={()=>setOpenSection(open?null:'__loose')}>
+    <ChevronLeft size={16} className={'s3mm-chev'+(open?' on':'')}/>
+    <b>عام</b>
+    <span className="s3mm-count">{sareePlural(__loose.length)}</span>
+   </div>
+   {open&&<div className="s3mm-body">{__loose.map(p=><div className="s3mm-row" key={p.id}>
+     <button type="button" className={'s3mm-sw'+(p.available!==false?' on':'')} aria-label={p.available!==false?'إيقاف المنتج':'إتاحة المنتج'} onClick={()=>void runAct(()=>toggleServerProduct(p))}><i/></button>
+     <div className="s3mm-info"><b>{p.name}</b><small><SareePrice id={p.id} price={p.price}/></small></div>
+     <span className="s3mm-thumb">{p.imageUrl?<img src={p.imageUrl} alt="" loading="lazy" decoding="async"/>:(p.emoji||'🍽')}</span>
+    </div>)}</div>}
+  </div>;})()}
   {newSectionOpen?<div className="s3mm-newform"><input value={newSectionName} onChange={e=>setNewSectionName(e.target.value)} placeholder="اسم القسم"/><button type="button" className="primary" disabled={sectionBusy} onClick={()=>{void (async()=>{await addStoreSection();setNewSectionOpen(false);})();}}>{sectionBusy?'جاري الحفظ...':'إضافة'}</button></div>:<button type="button" className="s3mm-new" onClick={()=>setNewSectionOpen(true)}>+ قسم جديد</button>}
  </section>
  <div className="s3mm-cta"><button type="button" className="primary" onClick={()=>{const el=document.getElementById('s3mm-add-product');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}}>إضافة منتج جديد</button></div>
@@ -79,7 +91,7 @@ CSSBLOCK = """
 START = "{role==='merchant'&&tab==='inventory'&&<><h1>المنتجات والمخزون</h1>"
 FORM  = '<section className="panel form-panel"><h2>إضافة منتج جديد إلى المتجر</h2>'
 TAIL  = "onSaved={(v:SareeBadgeDates)=>setProducts(list=>list.map(x=>x.id===p.id?{...x,badge:v.badge,badgeStarts:v.starts,badgeEnds:v.ends}:x))}/></div>)}</section></>}"
-STATE_ANCHOR = "const menuItems=products.filter(x=>merchantIds.includes(x.storeId))"
+STATE_ANCHOR = "newSectionName,setNewSectionName]=useState('')"
 
 def main() -> int:
     s = APP.read_text(encoding='utf-8')
@@ -88,7 +100,11 @@ def main() -> int:
     for name, anchor in [('start', START), ('form', FORM), ('tail', TAIL), ('state', STATE_ANCHOR)]:
         if s.count(anchor) != 1:
             print(f'ANCHOR {name} count={s.count(anchor)} - abort'); return 1
-    s = s.replace(STATE_ANCHOR, STATE + STATE_ANCHOR)
+    i0 = s.find(STATE_ANCHOR)
+    j0 = s.rfind('const [', 0, i0)
+    if i0 == -1 or j0 == -1:
+        print('state anchor missing'); return 1
+    s = s[:j0] + STATE + s[j0:]
     i = s.find(START); j = s.find(FORM, i)
     s = s[:i] + NEW + s[j:]
     s = s.replace(TAIL, TAIL[:-len('</section></>}')] + '</section></details></>}')
