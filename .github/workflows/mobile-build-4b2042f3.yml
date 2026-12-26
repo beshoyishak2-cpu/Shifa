@@ -193,6 +193,8 @@ jobs:
           python3 /tmp/patch-build373.py
           python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build374.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='eb422af8aa694efec98ef18cc01889478292aaca'; pathlib.Path('/tmp/patch-build374.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
           python3 /tmp/patch-build374.py
+          python3 -c "import base64,gzip,pathlib,hashlib; b=pathlib.Path('app-overlay/patch-build375.py.gz.b64').read_bytes(); assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='5c988c6113bf4e47a51fa84845b619a9f17d404e'; pathlib.Path('/tmp/patch-build375.py').write_bytes(gzip.decompress(base64.b64decode(b)))"
+          python3 /tmp/patch-build375.py
           python3 app-overlay/patch-fgs-track.py
       - name: Upgrade Capacitor to Google Play API 36 compatible version
         run: |
