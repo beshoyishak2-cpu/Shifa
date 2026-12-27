@@ -250,6 +250,8 @@ jobs:
           python3 app-overlay/patch-merchant-menu-406-switch.py
           python3 app-overlay/patch-digits-407-latin.py
           python3 app-overlay/patch-home-414.py
+          python3 app-overlay/patch-legibility-415.py
+          python3 app-overlay/patch-fonts-416.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
