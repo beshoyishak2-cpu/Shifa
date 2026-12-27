@@ -264,6 +264,11 @@ jobs:
           python3 app-overlay/patch-426.py
           python3 app-overlay/patch-427.py
           python3 app-overlay/patch-428.py
+      - name: Unify brand assets with the approved app palette
+        run: |
+          python3 -m venv /tmp/saree-brand-venv-early
+          /tmp/saree-brand-venv-early/bin/python -m pip install Pillow
+          /tmp/saree-brand-venv-early/bin/python app-overlay/patch-429.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
@@ -314,6 +319,7 @@ jobs:
         run: |
           python3 -m venv /tmp/saree-brand-venv
           /tmp/saree-brand-venv/bin/python -m pip install Pillow
+          /tmp/saree-brand-venv/bin/python app-overlay/patch-429.py
           /tmp/saree-brand-venv/bin/python app-overlay/generate-brand-icons.py
           test -f android/app/src/main/res/mipmap-mdpi/ic_launcher.png
           test -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png
