@@ -166,27 +166,6 @@ rep('SareeAddresses.tsx', "notify('مقدرناش نغيّر الافتراضي:
 rep('App.tsx', "notifyE('تعذر رفع الصورة: '+(e?.message||'خطأ غير معروف'))",
     "notifyE('تعذر رفع الصورة: '+sareeErr(e))")
 
-# ---------------------------------------------------------------- PART B: tiles follow data
-HELPER = ("// 417: قسم في الرئيسية بيظهر بس لما يكون في متجر شغّال بيقدّمه — القرار من البيانات نفسها،\n"
-          "// فالقسم بيرجع لوحده أول ما يفتح متجر فيه. الخدمات (مشاوير/الأطباء) مش متجر فمش داخلة القاعدة.\n"
-          "const S3_TILE_SERVICES:Record<string,boolean>={restaurant:true,home_kitchen:true,grocery:true,vegetables:true,cafe:true,pharmacy:true};\n"
-          "const s3TileHasStores=(id:string,rows:any[])=>{const t=normService(id);if(!S3_TILE_SERVICES[t])return true;return (rows||[]).some((r:any)=>r&&normService(r.type)===t)};\n")
-
-s = (SRC / 'App.tsx').read_text(encoding='utf-8')
-if 's3TileHasStores' not in s:
-    line227 = [l for l in s.split('\n') if l.startswith('const DEFAULT_TILES=')][0]
-    if line227 not in s:
-        raise SystemExit('patch-417: DEFAULT_TILES line missing')
-    s = s.replace(line227, line227 + '\n' + HELPER, 1)
-    (SRC / 'App.tsx').write_text(s, encoding='utf-8')
-    if 'App.tsx' not in changed:
-        changed.append('App.tsx')
-
-rep('App.tsx', ".filter(x=>x.id!=='doctors'||doctorsLive).map(x=>",
-    ".filter(x=>x.id!=='doctors'||doctorsLive).filter(x=>(!catalogDone||catalogFailed)||s3TileHasStores(String(x.id),stores)).map(x=>")
-rep('App.tsx', "((h.service_type||h.key)!=='doctors'||doctorsLive))",
-    "((h.service_type||h.key)!=='doctors'||doctorsLive)&&((!catalogDone||catalogFailed)||s3TileHasStores(String(h.service_type||h.key),stores)))")
-
 # ------------------------------------------- PART C: the inline on-orange text token
 # The palette work moved these to the shared token so dark mode keeps the same contrast;
 # build 409 shipped the CSS rules but not these inline styles. Same values, one build.
@@ -198,13 +177,28 @@ for f in ('SareeOperationsPanel.tsx', 'PrivateTripMap.tsx'):
         if f not in changed:
             changed.append(f)
 
+# ------------------------------------------- PART D: the errand tile icon in dark mode
+# Same artwork, same tile, same size and position. Only the navy fill is swapped for white in
+# dark mode, because the tile turns navy and the navy scooter disappeared on it.
+BIKE = Path('public/brand/saree-trip-bike.svg')
+BIKE_DARK = Path('public/brand/saree-trip-bike-dark.svg')
+if BIKE.exists():
+    light_svg = BIKE.read_text(encoding='utf-8')
+    dark_svg = light_svg.replace('#0A2550', '#FFFFFF')
+    if not BIKE_DARK.exists() or BIKE_DARK.read_text(encoding='utf-8') != dark_svg:
+        BIKE_DARK.write_text(dark_svg, encoding='utf-8')
+        changed.append('public/brand/saree-trip-bike-dark.svg')
+    rep('App.tsx', '<img src="/brand/saree-trip-bike.svg"',
+        "<img src={dark?'/brand/saree-trip-bike-dark.svg':'/brand/saree-trip-bike.svg'}")
+
 # ---------------------------------------------------------------- test for 417
 T = Path('tests/build417.test.cjs')
 T.write_text("""const test=require('node:test');const assert=require('node:assert');const fs=require('fs');const path=require('path');
 const root=path.join(__dirname,'..');const read=(f)=>fs.readFileSync(path.join(root,'src',f),'utf8');
 test('417 arErr logs the raw error and returns Arabic',()=>{const m=read('lib/arErrors.ts');assert.ok(m.includes('export function arErr'),'arErr export');assert.ok(m.includes("console.error(tag, 'code=' + code, raw, e)"),'raw error logged');assert.ok(m.includes('return arError(e);'),'returns Arabic sentence');});
 test('417 no screen interpolates a raw db message into its own text',()=>{for(const f of ['SareeOrderChat.tsx','SareeProofPhoto.tsx','SareeAreaPick.tsx','SareeAds.tsx','SareeAddresses.tsx','LocationSystem.tsx','SareeCaptain.tsx']){const s=read(f);assert.ok(!/String\\(\\w+\\.?\\w*\\.message/.test(s),'raw .message left in '+f);assert.ok(s.includes('arErr('),'arErr used in '+f);}});
-test('417 home tiles are driven by real store data',()=>{const a=read('App.tsx');assert.ok(a.includes('const s3TileHasStores='),'tile rule present');assert.ok(a.includes(".filter(x=>(!catalogDone||catalogFailed)||s3TileHasStores(String(x.id),stores))"),'tile filter applied');assert.ok(a.includes("const S3_TILE_SERVICES:Record<string,boolean>={restaurant:true,home_kitchen:true,grocery:true,vegetables:true,cafe:true,pharmacy:true};"),'store-backed sections listed');assert.ok(!/S3_TILE_SERVICES:Record<string,boolean>=\\{[^}]*errand/.test(a),'errand is a service, never hidden');});
+test('417 the errand tile reads in dark mode, with the same artwork',()=>{const a=read('App.tsx');assert.ok(a.includes("dark?'/brand/saree-trip-bike-dark.svg':'/brand/saree-trip-bike.svg'"),'dark variant wired on the tile');const light=fs.readFileSync(path.join(root,'public/brand/saree-trip-bike.svg'),'utf8');const dark=fs.readFileSync(path.join(root,'public/brand/saree-trip-bike-dark.svg'),'utf8');assert.ok(light.includes('viewBox=\"166 17 967 825\"'),'light artwork');assert.strictEqual(light.replace(/#0A2550/g,'#FFFFFF'),dark,'dark variant is the same artwork, only the navy fill swapped');});
+test('417 no automatic hiding of home sections: the admin switch decides',()=>{const a=read('App.tsx');assert.ok(!a.includes('s3TileHasStores'),'no data-driven hiding rule');assert.ok(a.includes(".filter(x=>x.id!=='doctors'||doctorsLive)"),'tiles still follow the admin switch only');});
 """, encoding='utf-8')
 
 print('patch-417 applied:', ', '.join(dict.fromkeys(changed)) or 'nothing to do')
