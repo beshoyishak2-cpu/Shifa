@@ -89,6 +89,19 @@ def patch_generator():
     # السبلاش: خلفية كحلي + اللوجو أبيض كبير بعرض الشاشة (من غير الكارت الأبيض)
     white_mark = '''
 
+def center_width(mark, canvas, width_fraction):
+    """بياخد الرسم ويقصّه على حدوده ويحطه في نص الكانفس بعرض نسبة من الكانفس (عرض الشاشة المرئي)."""
+    bbox = mark.getbbox()
+    if bbox:
+        mark = mark.crop(bbox)
+    target_w = max(1, int(canvas * width_fraction))
+    h = max(1, round(mark.height * target_w / mark.width))
+    mark = mark.resize((target_w, h), Image.Resampling.LANCZOS)
+    out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    out.alpha_composite(mark, ((canvas - target_w) // 2, (canvas - h) // 2))
+    return out
+
+
 def white_mark(src):
     """بيحوّل رسم اللوك-أب لصورة بيضاء على خلفية شفافة (بيشيل الكارت الأبيض)."""
     im = Image.open(src).convert("RGBA")
@@ -108,7 +121,7 @@ def white_mark(src):
     if 'def white_mark' not in s:
         s = s.replace('def contain(src,size,fraction=1.0):', white_mark.strip() + '\n\n\ndef contain(src,size,fraction=1.0):', 1)
     s = s.replace('splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(contain(white,(2732,2732),.62))',
-                  'splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(contain(white_mark(WHITE),(2732,2732),.62))', 1)
+                  'splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(center_width(white_mark(WHITE),2732,0.35),(0,0))', 1)
     GEN.write_text(s, encoding='utf-8')
     print('429: generator -> crisp per-size rendering (4x + LANCZOS + mild unsharp)')
 
