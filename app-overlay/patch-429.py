@@ -86,6 +86,29 @@ def patch_generator():
     s = s.replace('def contain(src,size,fraction=1.0):', CRISP.strip() + '\n\n\ndef contain(src,size,fraction=1.0):', 1)
     s = s.replace('save(icon.resize((px,px),Image.Resampling.LANCZOS),res/f"mipmap-{density}/ic_launcher.png")',
                   'save(crisp(icon,px),res/f"mipmap-{density}/ic_launcher.png")', 1)
+    # السبلاش: خلفية كحلي + اللوجو أبيض كبير بعرض الشاشة (من غير الكارت الأبيض)
+    white_mark = '''
+
+def white_mark(src):
+    """بيحوّل رسم اللوك-أب لصورة بيضاء على خلفية شفافة (بيشيل الكارت الأبيض)."""
+    im = Image.open(src).convert("RGBA")
+    out = []
+    for r, g, b, a in im.get_flattened_data():
+        if a < 24:
+            out.append((255, 255, 255, 0)); continue
+        # الأبيض (الخلفية) يبقى شفاف، وأي لون تاني يبقى أبيض
+        if r > 238 and g > 238 and b > 238:
+            out.append((255, 255, 255, 0))
+        else:
+            out.append((255, 255, 255, a))
+    m = Image.new("RGBA", im.size)
+    m.putdata(out)
+    return m
+'''
+    if 'def white_mark' not in s:
+        s = s.replace('def contain(src,size,fraction=1.0):', white_mark.strip() + '\n\n\ndef contain(src,size,fraction=1.0):', 1)
+    s = s.replace('splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(contain(white,(2732,2732),.62))',
+                  'splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(contain(white_mark(WHITE),(2732,2732),.62))', 1)
     GEN.write_text(s, encoding='utf-8')
     print('429: generator -> crisp per-size rendering (4x + LANCZOS + mild unsharp)')
 
@@ -97,10 +120,27 @@ def recolor_assets():
         return
     exec(HELPER, globals())
     recolor_brand(BRAND / 'sari3-icon.png', BRAND / 'sari3-icon.png', greens_to_orange=False)
-    for name in ('sari3-lockup-white.png', 'sari3-lockup-green.png'):
-        p = BRAND / name
-        if p.exists():
-            recolor_brand(p, p, greens_to_orange=True)
+    # اللوك-أب مش بيتلوّن: هو كارت أبيض والرسم جواه ملوّن — تلوينه بيعمل كارت أبيض بلوجو برتقالي.
+    # السبلاش بياخد رسم أبيض نضيف من نفس اللوك-أب (white_mark في المولّد).
+    # ضغط اللوك-أب (196 كيلو -> ~40) من غير تغيير المقاس، وشيل الأيقونة الكحلي غير المستخدمة
+    for name in ('sari3-lockup-green.png', 'sari3-lockup-white.png'):
+        f = BRAND / name
+        if not f.exists():
+            continue
+        im = Image.open(f).convert('RGBA')
+        before = f.stat().st_size
+        im2 = im.quantize(colors=128, method=Image.Quantize.FASTOCTREE).convert('RGBA')
+        im2.save(f, format='PNG', optimize=True)
+        after = f.stat().st_size
+        if after > 60 * 1024:  # لو لسه تقيل، قلّل الألوان
+            im2 = im.quantize(colors=64, method=Image.Quantize.FASTOCTREE).convert('RGBA')
+            im2.save(f, format='PNG', optimize=True)
+            after = f.stat().st_size
+        print('429: %s %dKB -> %dKB' % (name, before // 1024, after // 1024))
+    stale = BRAND / 'sari3-icon-navy.png'
+    if stale.exists():
+        stale.unlink()
+        print('429: removed unused brand/sari3-icon-navy.png')
     marker.write_text('429\n', encoding='utf-8')
     print('429: brand assets recolored to #0A2550 / #FF7B1C')
 
