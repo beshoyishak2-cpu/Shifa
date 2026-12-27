@@ -255,6 +255,7 @@ jobs:
           python3 app-overlay/patch-417.py
           python3 app-overlay/patch-418.py
           python3 app-overlay/patch-419.py
+          python3 app-overlay/patch-420.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
