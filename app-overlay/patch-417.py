@@ -187,10 +187,12 @@ import re
 BIKE = Path('public/brand/saree-trip-bike.svg')
 BIKE_DARK = Path('public/brand/saree-trip-bike-dark.svg')
 LOGO = Path('public/brand/sari3-mark.svg')
+BAG = []
+if LOGO.exists():
+    BAG = [m.group(0) for m in re.finditer(r'<path fill="#FF7B1C" d="[^"]+"/>', LOGO.read_text(encoding='utf-8'))]
 if BIKE.exists() and LOGO.exists():
     light_svg = BIKE.read_text(encoding='utf-8')
-    logo_svg = LOGO.read_text(encoding='utf-8')
-    bag = [m.group(0) for m in re.finditer(r'<path fill="#FF7B1C" d="[^"]+"/>', logo_svg)]
+    bag = BAG
     if bag and 'M275.3,221.6' not in light_svg:
         light_svg = light_svg.replace('</svg>', ''.join(bag) + '</svg>')
         BIKE.write_text(light_svg, encoding='utf-8')
@@ -201,6 +203,15 @@ if BIKE.exists() and LOGO.exists():
         changed.append('public/brand/saree-trip-bike-dark.svg')
     rep('App.tsx', '<img src="/brand/saree-trip-bike.svg"',
         '<img className="tile-ic" src={dark?\'/brand/saree-trip-bike-dark.svg\':\'/brand/saree-trip-bike.svg\'}')
+    # the same scooter artwork is drawn on the «انضم كمندوب توصيل» card, the ops-center tile
+    # and the private-trip vehicle picker: same bag, same relative position, nothing else.
+    for extra in ('public/brand/sari3-scooter.svg',):
+        ex = Path(extra)
+        if ex.exists():
+            t = ex.read_text(encoding='utf-8')
+            if 'M275.3,221.6' not in t and BAG:
+                ex.write_text(t.replace('</svg>', ''.join(BAG) + '</svg>'), encoding='utf-8')
+                changed.append(extra)
     css = SRC / 'style.css'
     c = css.read_text(encoding='utf-8')
     if '#root .service img.tile-ic' not in c:
@@ -216,7 +227,7 @@ T.write_text("""const test=require('node:test');const assert=require('node:asser
 const root=path.join(__dirname,'..');const read=(f)=>fs.readFileSync(path.join(root,'src',f),'utf8');
 test('417 arErr logs the raw error and returns Arabic',()=>{const m=read('lib/arErrors.ts');assert.ok(m.includes('export function arErr'),'arErr export');assert.ok(m.includes("console.error(tag, 'code=' + code, raw, e)"),'raw error logged');assert.ok(m.includes('return arError(e);'),'returns Arabic sentence');});
 test('417 no screen interpolates a raw db message into its own text',()=>{for(const f of ['SareeOrderChat.tsx','SareeProofPhoto.tsx','SareeAreaPick.tsx','SareeAds.tsx','SareeAddresses.tsx','LocationSystem.tsx','SareeCaptain.tsx']){const s=read(f);assert.ok(!/String\\(\\w+\\.?\\w*\\.message/.test(s),'raw .message left in '+f);assert.ok(s.includes('arErr('),'arErr used in '+f);}});
-test('417 the errand tile reads in dark mode, with the bag and the same shadow',()=>{const a=read('App.tsx');assert.ok(a.includes(`className="tile-ic"`),'tile-ic class on the errand icon');assert.ok(a.includes(`dark?'/brand/saree-trip-bike-dark.svg':'/brand/saree-trip-bike.svg'`),'dark variant wired');const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');assert.ok(css.includes('#root .service img.tile-ic{filter:drop-shadow(0 1px 1.5px #06193A22)}'),'same icon shadow as the other tiles');const light=fs.readFileSync(path.join(root,'public/brand/saree-trip-bike.svg'),'utf8');const dark=fs.readFileSync(path.join(root,'public/brand/saree-trip-bike-dark.svg'),'utf8');assert.ok(light.includes('M275.3,221.6'),'delivery bag path present');assert.ok(light.includes(`viewBox="166 17 967 825"`),'light artwork');assert.strictEqual(light.replace(/#0A2550/g,'#FFFFFF'),dark,'dark variant is the same artwork, only the navy fill swapped');});
+test('417 the errand tile reads in dark mode, with the bag and the same shadow',()=>{const a=read('App.tsx');assert.ok(a.includes(`className="tile-ic"`),'tile-ic class on the errand icon');assert.ok(a.includes(`dark?'/brand/saree-trip-bike-dark.svg':'/brand/saree-trip-bike.svg'`),'dark variant wired');const css=fs.readFileSync(path.join(root,'src/style.css'),'utf8');assert.ok(css.includes('#root .service img.tile-ic{filter:drop-shadow(0 1px 1.5px #06193A22)}'),'same icon shadow as the other tiles');const light=fs.readFileSync(path.join(root,'public/brand/saree-trip-bike.svg'),'utf8');const dark=fs.readFileSync(path.join(root,'public/brand/saree-trip-bike-dark.svg'),'utf8');assert.ok(light.includes('M275.3,221.6'),'delivery bag path present');const card=fs.readFileSync(path.join(root,'public/brand/sari3-scooter.svg'),'utf8');assert.ok(card.includes('M275.3,221.6'),'bag on the captain card scooter artwork');assert.ok(light.includes(`viewBox="166 17 967 825"`),'light artwork');assert.strictEqual(light.replace(/#0A2550/g,'#FFFFFF'),dark,'dark variant is the same artwork, only the navy fill swapped');});
 test('417 no automatic hiding of home sections: the admin switch decides',()=>{const a=read('App.tsx');assert.ok(!a.includes('s3TileHasStores'),'no data-driven hiding rule');assert.ok(a.includes(".filter(x=>x.id!=='doctors'||doctorsLive)"),'tiles still follow the admin switch only');});
 """, encoding='utf-8')
 
