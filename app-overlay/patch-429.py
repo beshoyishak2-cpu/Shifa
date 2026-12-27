@@ -89,41 +89,6 @@ def patch_generator():
     # السبلاش: خلفية كحلي + اللوجو أبيض كبير بعرض الشاشة (من غير الكارت الأبيض)
     white_mark = '''
 
-def strip_speed_lines(mark):
-    """بيشيل شرطات السرعة اللي ورا الموتوسيكل (شرطات أفقية رفيعة على شمال الشنطة) ويسيب السكوتر والشنطة والكلمة."""
-    from collections import deque
-    w, h = mark.size
-    px = mark.load()
-    seen = bytearray(w * h)
-    out = mark.copy()
-    opx = out.load()
-    for y0 in range(h):
-        for x0 in range(w):
-            if seen[y0 * w + x0]:
-                continue
-            if px[x0, y0][3] < 40:
-                seen[y0 * w + x0] = 1
-                continue
-            q = deque([(x0, y0)])
-            seen[y0 * w + x0] = 1
-            pts = []
-            while q:
-                x, y = q.popleft()
-                pts.append((x, y))
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and px[nx, ny][3] >= 40:
-                        seen[ny * w + nx] = 1
-                        q.append((nx, ny))
-            xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-            bw = max(xs) - min(xs) + 1; bh = max(ys) - min(ys) + 1
-            # شرطة سرعة: عريضة ورقيعة جدًا، وفي النص الشمال من الرسم
-            if bh <= h * 0.06 and bw <= w * 0.30 and (min(xs) + bw / 2) < w * 0.45 and (min(ys) + bh / 2) < h * 0.70:
-                for (x, y) in pts:
-                    opx[x, y] = (255, 255, 255, 0)
-    return out
-
-
 def center_width(mark, canvas, width_fraction):
     """بياخد الرسم ويقصّه على حدوده ويحطه في نص الكانفس بعرض نسبة من الكانفس (عرض الشاشة المرئي)."""
     bbox = mark.getbbox()
@@ -156,52 +121,9 @@ def white_mark(src):
     if 'def white_mark' not in s:
         s = s.replace('def contain(src,size,fraction=1.0):', white_mark.strip() + '\n\n\ndef contain(src,size,fraction=1.0):', 1)
     s = s.replace('splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(contain(white,(2732,2732),.62))',
-                  'splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(center_width(strip_speed_lines(white_mark(WHITE)),2732,0.35),(0,0))', 1)
+                  'splash=Image.new("RGBA",(2732,2732),bg); splash.alpha_composite(center_width(white_mark(WHITE),2732,0.35),(0,0))', 1)
     GEN.write_text(s, encoding='utf-8')
     print('429: generator -> crisp per-size rendering (4x + LANCZOS + mild unsharp)')
-
-
-def strip_speed_lines_card(im):
-    """بيشيل شرطات السرعة من كارت اللوك-أب نفسه (خلفية الكارت ثابتة، الرسم هو الحبر)."""
-    from collections import deque, Counter
-    im = im.convert('RGBA')
-    w, h = im.size
-    px = im.load()
-    border = Counter()
-    for x in range(0, w, 3):
-        border[px[x, 0]] += 1
-        border[px[x, h - 1]] += 1
-    for y in range(0, h, 3):
-        border[px[0, y]] += 1
-        border[px[w - 1, y]] += 1
-    bg = border.most_common(1)[0][0]
-
-    def is_ink(p):
-        return p[3] > 24 and max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) > 16
-
-    seen = bytearray(w * h)
-    for y0 in range(h):
-        for x0 in range(w):
-            if seen[y0 * w + x0] or not is_ink(px[x0, y0]):
-                seen[y0 * w + x0] = 1
-                continue
-            q = deque([(x0, y0)])
-            seen[y0 * w + x0] = 1
-            pts = []
-            while q:
-                x, y = q.popleft()
-                pts.append((x, y))
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and is_ink(px[nx, ny]):
-                        seen[ny * w + nx] = 1
-                        q.append((nx, ny))
-            xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-            bw = max(xs) - min(xs) + 1; bh = max(ys) - min(ys) + 1
-            if bh <= h * 0.06 and bw <= w * 0.30 and (min(xs) + bw / 2) < w * 0.45 and (min(ys) + bh / 2) < h * 0.70:
-                for (x, y) in pts:
-                    px[x, y] = bg
-    return im
 
 
 def recolor_assets():
@@ -214,11 +136,11 @@ def recolor_assets():
     # اللوك-أب مش بيتلوّن: هو كارت أبيض والرسم جواه ملوّن — تلوينه بيعمل كارت أبيض بلوجو برتقالي.
     # السبلاش بياخد رسم أبيض نضيف من نفس اللوك-أب (white_mark في المولّد).
     # ضغط اللوك-أب (196 كيلو -> ~40) من غير تغيير المقاس، وشيل الأيقونة الكحلي غير المستخدمة
-    for name in ('sari3-lockup-green.png', 'sari3-lockup-white.png', 'sari3-lockup-lime.png'):
+    for name in ('sari3-lockup-green.png', 'sari3-lockup-white.png'):
         f = BRAND / name
         if not f.exists():
             continue
-        im = strip_speed_lines_card(Image.open(f).convert('RGBA'))
+        im = Image.open(f).convert('RGBA')
         before = f.stat().st_size
         im2 = im.quantize(colors=128, method=Image.Quantize.FASTOCTREE).convert('RGBA')
         im2.save(f, format='PNG', optimize=True)
