@@ -193,5 +193,10 @@ old_ok = """        {imgOk && !uploading && <small style={{ color: '#1B6B36', fo
 if old_ok in s:
     s = s.replace(old_ok, "", 1)
 
+# شيل المعاينة القديمة (كانت صورة تانية تحت الصورة الجديدة)
+old_prev = '            <img src={form.image_url} alt="معاينة صورة الإعلان" className="saree-ads-preview" />\n'
+if old_prev in s:
+    s = s.replace(old_prev, '', 1)
+
 wr(ADS, s)
 print('419: instant preview + status line + JPEG re-encode + native picker + draft autosave')
