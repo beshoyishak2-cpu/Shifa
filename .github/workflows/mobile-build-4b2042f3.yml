@@ -333,6 +333,9 @@ jobs:
           test -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           test -f android/app/src/main/res/values/ic_launcher_background.xml
           test -f android/app/src/main/res/drawable/splash.png
+      - name: Solid navy native launch screen (no logo, no card)
+        run: |
+          /tmp/saree-brand-venv/bin/python app-overlay/patch-430.py
       - run: python3 app-overlay/patch-android-location-permissions.py
       - name: Prepare Android for background location tracking
         run: |
