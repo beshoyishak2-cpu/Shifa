@@ -38,9 +38,9 @@ s = sub(s, ".saree-hero-carousel{position:relative}",
         ".saree-hero-carousel{position:relative;aspect-ratio:1.68/1} /* %s */" % MARK,
         'css/carousel')
 
-s = sub(s, ".saree-ad-banner>.saree-ad-badge{position:absolute;top:12px;right:12px;z-index:2;",
-        ".saree-ad-banner>.saree-ad-badge{position:absolute;top:auto;bottom:12px;right:auto;left:12px;z-index:2; /* %s: الشارة تحت-شمال عشان متغطيش كلام الصورة */" % MARK,
-        'css/badge')
+# بشوي: شارة «إعلان» تتشال خالص من كل أماكن الإعلانات (بانر الرئيسية، الأقسام، صفحة المتجر، الأقرب إليك)
+s += ("\n/* %s: شارة «إعلان» اتشالت خالص من كل أماكن الإعلانات */\n"
+      ".saree-ad-badge,.saree-ad-tag{display:none!important}\n") % MARK
 
 # الكارت الافتراضي (بانر التطبيق) لازم يملا الصندوق الثابت
 s += ("\n/* %s: كارت الرئيسية بنسبة ثابتة 1.68:1 — البانر الإعلاني والتطبيقي الاتنين بيملوا نفس الصندوق */\n"
@@ -50,4 +50,4 @@ s += ("\n/* %s: كارت الرئيسية بنسبة ثابتة 1.68:1 — ال�
       ".saree-hero-carousel>.saree-ad-banner{border-radius:0}\n") % MARK
 
 wr(CSS, s)
-print('425: hero card fixed at 1.68:1, ad badge moved to the bottom-right')
+print('425: hero card fixed at 1.68:1, ad badge removed from every placement')
