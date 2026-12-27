@@ -183,9 +183,9 @@ if 's3TileHasStores' not in s:
         changed.append('App.tsx')
 
 rep('App.tsx', ".filter(x=>x.id!=='doctors'||doctorsLive).map(x=>",
-    ".filter(x=>x.id!=='doctors'||doctorsLive).filter(x=>!catalogDone||s3TileHasStores(String(x.id),stores)).map(x=>")
+    ".filter(x=>x.id!=='doctors'||doctorsLive).filter(x=>(!catalogDone||catalogFailed)||s3TileHasStores(String(x.id),stores)).map(x=>")
 rep('App.tsx', "((h.service_type||h.key)!=='doctors'||doctorsLive))",
-    "((h.service_type||h.key)!=='doctors'||doctorsLive)&&(!catalogDone||s3TileHasStores(String(h.service_type||h.key),stores)))")
+    "((h.service_type||h.key)!=='doctors'||doctorsLive)&&((!catalogDone||catalogFailed)||s3TileHasStores(String(h.service_type||h.key),stores)))")
 
 # ------------------------------------------- PART C: the inline on-orange text token
 # The palette work moved these to the shared token so dark mode keeps the same contrast;
@@ -204,7 +204,7 @@ T.write_text("""const test=require('node:test');const assert=require('node:asser
 const root=path.join(__dirname,'..');const read=(f)=>fs.readFileSync(path.join(root,'src',f),'utf8');
 test('417 arErr logs the raw error and returns Arabic',()=>{const m=read('lib/arErrors.ts');assert.ok(m.includes('export function arErr'),'arErr export');assert.ok(m.includes("console.error(tag, 'code=' + code, raw, e)"),'raw error logged');assert.ok(m.includes('return arError(e);'),'returns Arabic sentence');});
 test('417 no screen interpolates a raw db message into its own text',()=>{for(const f of ['SareeOrderChat.tsx','SareeProofPhoto.tsx','SareeAreaPick.tsx','SareeAds.tsx','SareeAddresses.tsx','LocationSystem.tsx','SareeCaptain.tsx']){const s=read(f);assert.ok(!/String\\(\\w+\\.?\\w*\\.message/.test(s),'raw .message left in '+f);assert.ok(s.includes('arErr('),'arErr used in '+f);}});
-test('417 home tiles are driven by real store data',()=>{const a=read('App.tsx');assert.ok(a.includes('const s3TileHasStores='),'tile rule present');assert.ok(a.includes(".filter(x=>!catalogDone||s3TileHasStores(String(x.id),stores))"),'tile filter applied');assert.ok(a.includes("const S3_TILE_SERVICES:Record<string,boolean>={restaurant:true,home_kitchen:true,grocery:true,vegetables:true,cafe:true,pharmacy:true};"),'store-backed sections listed');assert.ok(!/S3_TILE_SERVICES:Record<string,boolean>=\\{[^}]*errand/.test(a),'errand is a service, never hidden');});
+test('417 home tiles are driven by real store data',()=>{const a=read('App.tsx');assert.ok(a.includes('const s3TileHasStores='),'tile rule present');assert.ok(a.includes(".filter(x=>(!catalogDone||catalogFailed)||s3TileHasStores(String(x.id),stores))"),'tile filter applied');assert.ok(a.includes("const S3_TILE_SERVICES:Record<string,boolean>={restaurant:true,home_kitchen:true,grocery:true,vegetables:true,cafe:true,pharmacy:true};"),'store-backed sections listed');assert.ok(!/S3_TILE_SERVICES:Record<string,boolean>=\\{[^}]*errand/.test(a),'errand is a service, never hidden');});
 """, encoding='utf-8')
 
 print('patch-417 applied:', ', '.join(dict.fromkeys(changed)) or 'nothing to do')
