@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
-"""443: صور شرائح التعريف التلاتة جوه الدايرة (نسخة بشوي المعتمدة 7:51 م).
+"""443: صور شرائح التعريف التلاتة (نسخة بشوي الجاهزة 1320x1320).
 
-- الصور الأصلية اللي بعتها بشوي (base64 في الريبو) — مفيش إعادة رسم ولا فلتر ولا تدوير.
-- بس قص الهامش الزيادة حواليها (اتعمل قبل الرفع، والملفات في public/intro).
-- الصورة كلها بتبان جوه الدايرة (contain) من غير أي قص، بمقاس 86% من قطر الدايرة.
-- لون خلفية الدايرة = لون خلفية الصورة نفسها (أبيض للشريحة 1، #F8F9FB للشريحتين 2 و3).
+- الصور الجاهزة اللي بعتها بشوي (base64 في الريبو) بتتحط زي ما هي.
+- الدايرة والقص والظل كله متعمول جوه الصورة، فمفيش object-fit ولا clip ولا transform.
+- الصورة بمقاس الصندوق بالظبط، والصندوق 290px عشان الدايرة اللي جوه الصورة (86% منها)
+  تطلع 248px — نفس مقاس الدايرة اللي اتوافق عليه.
 - الناف بار مخفي على شاشات التعريف والسبلاش.
 """
 from pathlib import Path
 import base64
+import re
 
 ROOT = Path(__file__).resolve().parent.parent
 OV = ROOT / 'app-overlay'
@@ -18,49 +19,36 @@ OUTDIR = ROOT / 'public' / 'intro'
 OUTDIR.mkdir(parents=True, exist_ok=True)
 
 for k in ('1', '2', '3'):
-    src = OV / ('intro-%s.jpg.b64' % k)
+    src = OV / ('intro-%s.png.b64' % k)
     if src.exists():
-        (OUTDIR / (k + '.jpg')).write_bytes(base64.b64decode(src.read_text().strip()))
+        (OUTDIR / (k + '.png')).write_bytes(base64.b64decode(src.read_text().strip()))
 print('443: صور الشرايح التلاتة اتكتبت في public/intro')
 
 src = AUTO.read_text(encoding='utf-8')
-pairs = [
-    ("{ img: '/intro/shop.jpg', icon: 'bag'", "{ img: '/intro/1.jpg', icon: 'bag'"),
-    ("{ img: '/intro/1.png', icon: 'bag'", "{ img: '/intro/1.jpg', icon: 'bag'"),
-    ("{ img: '/intro/pay.jpg', icon: 'cash'", "{ img: '/intro/2.jpg', icon: 'cash'"),
-    ("{ img: '/intro/2.png', icon: 'cash'", "{ img: '/intro/2.jpg', icon: 'cash'"),
-    ("{ img: '/intro/3.png', icon: 'mark'", "{ img: '/intro/3.jpg', icon: 'mark'"),
-]
-for old, new in pairs:
-    if old in src:
-        src = src.replace(old, new, 1)
+src = re.sub(r"'/intro/([123])\.(?:jpg|jpeg|png)'", r"'/intro/\1.png'", src)
+src = re.sub(r"<div className=\{'s3-intro-art is-photo[^>]*\}>",
+             '<div className="s3-intro-art is-photo is-circle">', src, count=1)
 AUTO.write_text(src, encoding='utf-8')
-print('443: مسارات الشرايح اتظبطت')
-
-# كلاس الدايرة + خلفية الشريحة الأولى (أبيض)
-src = AUTO.read_text(encoding='utf-8')
-old_cls = "<div className=\"s3-intro-art is-photo\">"
-new_cls = "<div className={'s3-intro-art is-photo is-circle'+(String(s2.img)==='/intro/1.jpg'?' is-bg-white':'')}>"
-if old_cls in src:
-    src = src.replace(old_cls, new_cls, 1)
-elif "s3-intro-art is-photo'+(String(s2.img).indexOf('/intro/')===0" in src:
-    import re
-    src = re.sub(r"<div className=\{'s3-intro-art is-photo'\+\(String\(s2\.img\)[^}]*\}>", new_cls, src, count=1)
-AUTO.write_text(src, encoding='utf-8')
-print('443: كلاس الدايرة اتظبط')
+print('443: مسارات الشرايح والكلاس اتظبطوا')
 
 CSS_BLOCK = """
-/* ===== 443: صور شرائح التعريف جوه دايرة، 86% من القطر، مقصوصة بالدايرة زي المعاينة ===== */
-#root .s3-intro.is-photo .s3-intro-art.is-circle{width:min(64vw,248px)!important;max-width:248px!important;
-  height:min(64vw,248px)!important;max-height:248px!important;aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;
-  margin:56px auto 0!important;border-radius:50%!important;background:#F8F9FB!important;box-shadow:0 18px 44px rgba(10,37,80,.35)!important;
-  overflow:hidden!important;display:grid!important;place-items:center!important;padding:0!important}
-#root .s3-intro.is-photo .s3-intro-art.is-circle.is-bg-white{background:#fff!important}
-#root .s3-intro.is-photo .s3-intro-art.is-circle img{width:86%!important;height:86%!important;
-  max-width:86%!important;max-height:86%!important;min-width:0!important;min-height:0!important;
-  object-fit:contain!important;object-position:center center!important;
-  padding:0!important;margin:auto!important;display:block!important;border-radius:0!important;
-  background:none!important;filter:none!important;transform:none!important}
+/* ===== 443: الشرايح بصور بشوي الجاهزة 1320x1320 (الدايرة والقص والظل جوه الصورة) ===== */
+#root .s3-intro-art.is-circle,
+#root .s3-intro .s3-intro-slide .s3-intro-art.is-circle,
+#root .s3-intro-art.is-circle.is-bg-white,
+#root .s3-intro .s3-intro-slide .s3-intro-art.is-circle.is-bg-white{
+  width:min(74vw,290px)!important;max-width:290px!important;height:min(74vw,290px)!important;max-height:290px!important;
+  aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;margin:56px auto 0!important;
+  border-radius:0!important;background:transparent!important;background-color:transparent!important;
+  box-shadow:none!important;overflow:visible!important;display:block!important;padding:0!important}
+#root .s3-intro-art.is-circle img,
+#root .s3-intro .s3-intro-slide .s3-intro-art.is-circle img,
+#root .s3-intro-art.is-circle.is-bg-white img{
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+  min-width:0!important;min-height:0!important;object-fit:fill!important;object-position:center center!important;
+  padding:0!important;margin:0!important;display:block!important;border-radius:0!important;
+  background:none!important;background-color:transparent!important;filter:none!important;box-shadow:none!important;
+  transform:none!important;clip-path:none!important;position:static!important;inset:auto!important}
 body:has(.s3-intro) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 body:has(.saree-splash) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 """
