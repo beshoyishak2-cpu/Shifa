@@ -289,6 +289,9 @@ jobs:
 
       - name: patch-442 (login header full width, address rule, driver chip text)
         run: python3 app-overlay/patch-442.py
+
+      - name: patch-443 (intro slides 1 and 2 images inside the white circle)
+        run: python3 app-overlay/patch-443.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |

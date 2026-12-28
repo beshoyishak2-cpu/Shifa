@@ -143,7 +143,7 @@ body .mobile-bottom-nav:not(.saree-role-nav) button{
 body .mobile-bottom-nav:not(.saree-role-nav) button:before,
 body .mobile-bottom-nav:not(.saree-role-nav) button:after{display:none!important}
 body .mobile-bottom-nav:not(.saree-role-nav) button>span:last-child{
-  position:absolute;left:0;right:0;bottom:calc(var(--s3h) * 0.098);
+  position:absolute;left:0;right:0;bottom:calc(var(--s3h) * 0.185);
   text-align:center;font-size:calc(var(--s3h) * 0.166);font-weight:700;line-height:1;
   color:#F8FAFC!important;white-space:nowrap;letter-spacing:0;
 }

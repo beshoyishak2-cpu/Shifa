@@ -16,7 +16,8 @@ CSS_BLOCK = """
 .overlay.s3auth-overlay{padding-left:0!important;padding-right:0!important}
 @media(max-width:700px){.overlay.s3auth-overlay{padding-left:0!important;padding-right:0!important}}
 .overlay.s3auth-overlay .s3auth{border-radius:0!important;box-shadow:none!important}
-.s3auth-head{margin-left:0!important;margin-right:0!important;width:100%!important;border-radius:0 0 26px 26px!important}
+.s3auth-head{margin-left:-22px!important;margin-right:-22px!important;width:calc(100% + 44px)!important;border-radius:0 0 26px 26px!important}
+@media(max-width:700px){.s3auth-head{margin-left:-22px!important;margin-right:-22px!important;width:calc(100% + 44px)!important}}
 .s3auth-head .s3auth-logo{transform:scale(1.15);transform-origin:bottom center}
 body:has(.saree-splash) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 body:has(.s3-loc-overlay) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
