@@ -309,6 +309,8 @@ jobs:
         run: python3 app-overlay/patch-456.py
       - name: patch-457 (errand map uses the same Google base map as order tracking)
         run: python3 app-overlay/patch-457.py
+      - name: patch-458 (no visible scrollbar anywhere, admin pill out of the card content)
+        run: python3 app-overlay/patch-458.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
