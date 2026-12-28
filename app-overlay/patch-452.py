@@ -80,7 +80,8 @@ css = CSS.read_text(encoding='utf-8')
 marker = '/* ===== 452:'
 i = css.find(marker)
 if i != -1:
-    css = css[:i]
+    j = css.find('/* ===== ', i + len(marker))
+    css = css[:i] + (css[j:] if j != -1 else '')
 css = css.rstrip() + '\n' + BLOCK
 CSS.write_text(css, encoding='utf-8')
 print('452: white button labels added')
