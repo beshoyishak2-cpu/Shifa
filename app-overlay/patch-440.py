@@ -140,3 +140,5 @@ else:
     print('440: dark page/badge rules already')
 
 print('تم: الوضع الليلي لشاشات المندوب على البالِت')
+
+# 440 wired after patch-439 (workflow step fixed)
