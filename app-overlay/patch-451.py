@@ -1,9 +1,6 @@
 # -*- coding: utf-8 -*-
-"""451: أزرار السلة الفارغة — أزرار حقيقية، الأساسي برتقالي بعرض كامل، والاتنين الثانويين جنب بعض."""
+"""451: empty cart - real buttons, orange primary full width, two equal secondaries."""
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-CSS = ROOT / 'src' / 'style.css'
 
 BLOCK = r"""/* ===== 451: empty cart actions (real buttons, white label on orange) ===== */
 .saree-cart-empty-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important;width:100%!important;max-width:420px!important;margin-top:6px!important}
@@ -14,10 +11,29 @@ BLOCK = r"""/* ===== 451: empty cart actions (real buttons, white label on orang
 .app.dark .saree-cart-empty-actions .saree-cart-empty-btn.food{background:#FF5A1F!important}
 """
 
+ROOT = Path(__file__).resolve().parent.parent
+CSS = ROOT / 'src' / 'style.css'
+
+TAGS = ('441', '442', '443', '450', '451')
+
+def _strip(css, tag, tags):
+    """remove the block that starts at the tag comment, up to the next known tag or EOF"""
+    marker = '/* ===== %s:' % tag
+    i = css.find(marker)
+    if i == -1:
+        return css
+    j = len(css)
+    for t in tags:
+        if t == tag:
+            continue
+        k = css.find('/* ===== %s:' % t, i + len(marker))
+        if k != -1:
+            j = min(j, k)
+    return css[:i] + css[j:]
+
+
 css = CSS.read_text(encoding='utf-8')
-for m in ('/* ===== 451:',):
-    if m in css:
-        css = css[:css.index(m)]
+css = _strip(css, '451', TAGS)
 css = css.rstrip() + '\n' + BLOCK
 CSS.write_text(css, encoding='utf-8')
-print('patch-451: added')
+print('451: empty cart buttons added')

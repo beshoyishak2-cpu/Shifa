@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""450: الشريط السفلي الموجي — الشريط العائم بالفتحة والسلة في النص (فاتح وليلي)."""
+"""450: wave bottom bar - floating pill with a notch, cart in the notch, 5 slots, light and dark.
+Removes the old 441 block only; every later block (442 login header, 443 intro slides) stays.
+"""
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-CSS = ROOT / 'src' / 'style.css'
 
 BLOCK = r"""/* ===== 450: wave bottom bar (floating pill, cart in the notch) ===== */
 body .mobile-bottom-nav:not(.saree-role-nav){height:76px!important;min-height:76px!important;max-height:76px!important;padding:10px!important;background:transparent!important;border:0!important;border-top:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;filter:none!important}
@@ -35,10 +34,30 @@ body .mobile-bottom-nav.dark:not(.saree-role-nav) button:nth-child(3) .nav-cart-
 body .mobile-bottom-nav.dark:not(.saree-role-nav) .saree-nav-count{border-color:#131c2e!important}
 """
 
+ROOT = Path(__file__).resolve().parent.parent
+CSS = ROOT / 'src' / 'style.css'
+
+TAGS = ('441', '442', '443', '450', '451')
+
+def _strip(css, tag, tags):
+    """remove the block that starts at the tag comment, up to the next known tag or EOF"""
+    marker = '/* ===== %s:' % tag
+    i = css.find(marker)
+    if i == -1:
+        return css
+    j = len(css)
+    for t in tags:
+        if t == tag:
+            continue
+        k = css.find('/* ===== %s:' % t, i + len(marker))
+        if k != -1:
+            j = min(j, k)
+    return css[:i] + css[j:]
+
+
 css = CSS.read_text(encoding='utf-8')
-for m in ('/* ===== 441:',):
-    if m in css:
-        css = css[:css.index(m)]
+css = _strip(css, '441', TAGS)
+css = _strip(css, '450', TAGS)
 css = css.rstrip() + '\n' + BLOCK
 CSS.write_text(css, encoding='utf-8')
-print('patch-450: added')
+print('450: wave bottom bar added, 441 block removed')
