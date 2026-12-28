@@ -303,6 +303,8 @@ jobs:
         run: python3 app-overlay/patch-453.py
       - name: patch-454 (login 14dp margins and no strip, admin-mode sheet, first-open white labels, courier name)
         run: python3 app-overlay/patch-454.py
+      - name: patch-455 (first-open white labels outranking the ID rules, login on the app 22dp line)
+        run: python3 app-overlay/patch-455.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
