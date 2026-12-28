@@ -275,6 +275,9 @@ jobs:
         run: /tmp/saree-brand-venv-early/bin/python app-overlay/patch-434.py
       - name: Page background, icon tiles and camera sheet labels (before the build)
         run: python3 app-overlay/patch-436.py
+
+      - name: patch-438 (palette + nav defects + chart)
+        run: python3 app-overlay/patch-438.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
