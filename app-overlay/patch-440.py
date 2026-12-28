@@ -168,6 +168,14 @@ CSSP = """
 .app.dark{--pill-bg:#131B2E}
 .app.dark .s3-mo-tab.on b{background:#0F172A!important;color:#F8FAFC!important}
 .app.dark .s3-doc-tx em{color:#FF8A80!important}
+html,body,#root{background:#F8FAFC!important}
+html.s3-night,html.s3-night body,html.s3-night #root{background:#0B101B!important}
+.s3-intro{background-color:#0F172A!important;bottom:calc(-1px - env(safe-area-inset-bottom,0px))!important}
+.s3-intro-dots{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important}
+#root .s3-intro.is-photo .s3-intro-slide .s3-intro-art{margin:97px auto 0!important;left:0!important;right:0!important;transform:none!important}
+#root .s3-intro .s3-intro-art img{left:0!important;right:0!important;margin:0 auto!important;object-position:center center!important}
+#root .s3-intro.is-photo .s3-intro-skip{color:#A9BCD6!important}
+#root .s3-intro .s3-intro-cta,#root .s3-intro .s3-intro-next{box-shadow:none!important}
 """
 for f in sorted(SRC.rglob('*.tsx')):
     t = f.read_text(encoding='utf-8')
