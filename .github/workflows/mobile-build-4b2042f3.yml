@@ -284,7 +284,7 @@ jobs:
       - name: patch-440 (courier screens on the palette in both modes)
         run: python3 app-overlay/patch-440.py
 
-      - name: patch-441 (new customer bottom bar: navy gradient, orange notch, active circle)
+      - name: patch-441 (new customer bottom bar - navy gradient, orange notch, active circle)
         run: python3 app-overlay/patch-441.py
       - run: npm run build
       - name: Verify city spelling in web bundle
