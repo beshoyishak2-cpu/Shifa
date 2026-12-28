@@ -139,6 +139,29 @@ if '.s3-intro-skip{color:#A9BCD6!important}' not in c3:
 else:
     print('440: intro skip colour already')
 
+
+# خلفية الجذر: مفيش أبيض يبان تحت المحتوى في أي وضع
+th = SRC / 'sareeTheme.ts'
+t = th.read_text(encoding='utf-8')
+if 's3-night' not in t:
+    t = t.replace("""const readDark = () => {
+  const v = sareeIsDark();
+  if (v === DARK_VALUE) return;""",
+"""const syncRoot = (v: boolean) => { try { document.documentElement.classList.toggle('s3-night', v); } catch { /* */ } };
+const readDark = () => {
+  const v = sareeIsDark();
+  syncRoot(v);
+  if (v === DARK_VALUE) return;""")
+    t = t.replace("""  DARK_VALUE = sareeIsDark();
+  if (DARK_TIMER === null)""",
+"""  DARK_VALUE = sareeIsDark();
+  syncRoot(DARK_VALUE);
+  if (DARK_TIMER === null)""")
+    th.write_text(t, encoding='utf-8')
+    print('440: root night class mirrored on <html>')
+else:
+    print('440: root night class already')
+
 CSSP = """
 /* 440: الوضع الليلي لشاشات المندوب */
 .app{--pill-bg:#FFFFFF}
