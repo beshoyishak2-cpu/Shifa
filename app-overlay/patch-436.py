@@ -2,16 +2,19 @@
 """436: خلفية الصفحة في النهاري #F8FAFC + بلاطات أيقونات القوائم #FFE1D1 + تعريب شيت اختيار الصورة.
 
 1. خلفية الصفحة (حاوية .app) في الوضع النهاري: #FFFFFF -> #F8FAFC.
-   الكروت والهيدر والشريط السفلي والمدخلات تفضل #FFFFFF زي ما هي — مفيش أي استبدال عام للأبيض.
-2. بلاطات الأيقونات في القوائم والليستات: #FFEFE8 (اللي كانت #FFE7D2) -> #FFE1D1،
-   سواء جاية من var(--soft) أو مكتوبة كدرجة صريحة. بلاطة الخروج الحمرا .out ما اتلمستش.
-3. الوضع الليلي ما اتلمسش خالص — كل قاعدة هنا متسكوبة على :not(.dark).
+   الكروت والهيدر والشريط السفلي والمدخلات تفضل #FFFFFF — مفيش أي استبدال عام للأبيض.
+2. بلاطات الأيقونات في القوائم والليستات: #FFEFE8 (اللي كانت #FFE7D2) -> #FFE1D1.
+   التغيير متعمول جوه القاعدة نفسها (مش override عام) عشان الحالات الخاصة تفضل زي ما هي:
+   بلاطة الخروج الحمرا .saree-menu-ico.out، وبلاطة الإشعار الجديد البيضا .saree-notif.fresh،
+   وبلاطة المناديب اللي عليها !important بلون برتقالي شفاف.
+3. الوضع الليلي ما اتلمسش خالص.
 4. شيت اختيار الصورة (الكاميرا/المعرض) كان بيعرض «From Photos / Take Picture» بالإنجليزي:
    البلاوجن بيقرا العناوين من promptLabelHeader/promptLabelPhoto/promptLabelPicture،
    فبنمرّرها عربي في lib/mobile.ts.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 CSS = Path("src/style.css")
@@ -20,15 +23,20 @@ MARK = "s3-theme-436"
 
 BLOCK = """
 
-/* s3-theme-436: خلفية الصفحة نهاري + بلاطات أيقونات القوائم أغمق شوية (الليلي زي ما هو) */
+/* s3-theme-436: خلفية الصفحة في النهاري #F8FAFC — الكروت والهيدر والشريط السفلي تفضل أبيض */
 .app:not(.dark){background:#F8FAFC}
-.app:not(.dark) .saree-menu-ico:not(.out),
-.app:not(.dark) .saree-info-icon,
-.app:not(.dark) .saree-notif-ico,
-.app:not(.dark) .saree-rider-week-ic,
-.app:not(.dark) .doctor-icon,
-.app:not(.dark) .saree-drawer .menu-link svg{background:#FFE1D1}
+/* بلاطة الأطباء بقت درجة صريحة، والليلي بيفضل على نفس قيمته القديمة */
+.app.dark .doctor-icon{background:var(--soft)}
 """
+
+RULES = [
+    ("saree-menu-ico", r"(\.saree-menu-ico\{[^}]*?)background:#FFEFE8", r"\1background:#FFE1D1"),
+    ("saree-info-icon", r"(\.saree-info-icon\{[^}]*?)background:#FFEFE8", r"\1background:#FFE1D1"),
+    ("saree-notif-ico", r"(\.saree-notif-ico\{[^}]*?)background:#FFEFE8", r"\1background:#FFE1D1"),
+    ("saree-rider-week-ic", r"(\.saree-rider-week-ic\{[^}]*?)background:#FFEFE8", r"\1background:#FFE1D1"),
+    ("drawer menu svg", r"(\.saree-drawer \.menu-link svg\{[^}]*?)background:#FFEFE8", r"\1background:#FFE1D1"),
+    ("doctor-icon", r"(\.doctor-icon\{[^}]*?)background:var\(--soft\)", r"\1background:#FFE1D1"),
+]
 
 ANCHOR = "export const isNativeApp = () => Capacitor.isNativePlatform();"
 
@@ -48,8 +56,13 @@ def main() -> None:
     if MARK in css:
         print("436: style.css already patched")
     else:
+        done = {}
+        for label, pattern, repl in RULES:
+            css, n = re.subn(pattern, repl, css, count=1)
+            done[label] = n
         CSS.write_text(css + BLOCK, encoding="utf-8")
-        print("436: page background #F8FAFC + icon tiles #FFE1D1 appended")
+        print("436: icon tile rules -> #FFE1D1:", done)
+        print("436: page background #F8FAFC appended")
 
     if not MOBILE.exists():
         print("436: lib/mobile.ts not found — camera labels skipped")
