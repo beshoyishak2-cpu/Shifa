@@ -305,6 +305,8 @@ jobs:
         run: python3 app-overlay/patch-454.py
       - name: patch-455 (first-open white labels outranking the ID rules, login on the app 22dp line)
         run: python3 app-overlay/patch-455.py
+      - name: patch-456 (errand map pin helper on Leaflet, divIcon fallback)
+        run: python3 app-overlay/patch-456.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
