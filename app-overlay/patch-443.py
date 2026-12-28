@@ -50,15 +50,17 @@ AUTO.write_text(src, encoding='utf-8')
 print('443: كلاس الدايرة اتظبط')
 
 CSS_BLOCK = """
-/* ===== 443: صور شرائح التعريف جوه دايرة، 86% من القطر، من غير قص ===== */
-#root .s3-intro-art.is-circle{width:78%!important;max-width:330px!important;aspect-ratio:1/1!important;
-  height:auto!important;min-height:0!important;margin:56px auto 0!important;border-radius:50%!important;
-  background:#F8F9FB!important;box-shadow:0 18px 44px rgba(10,37,80,.35)!important;overflow:hidden!important;
-  display:grid!important;place-items:center!important}
-#root .s3-intro-art.is-circle.is-bg-white{background:#fff!important}
-#root .s3-intro-art.is-circle img{width:86%!important;height:86%!important;max-width:86%!important;
-  max-height:86%!important;object-fit:contain!important;object-position:center center!important;
-  padding:0!important;margin:auto!important;display:block}
+/* ===== 443: صور شرائح التعريف جوه دايرة، 86% من القطر، مقصوصة بالدايرة زي المعاينة ===== */
+#root .s3-intro.is-photo .s3-intro-art.is-circle{width:min(64vw,248px)!important;max-width:248px!important;
+  height:min(64vw,248px)!important;max-height:248px!important;aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;
+  margin:56px auto 0!important;border-radius:50%!important;background:#F8F9FB!important;box-shadow:0 18px 44px rgba(10,37,80,.35)!important;
+  overflow:hidden!important;display:grid!important;place-items:center!important;padding:0!important}
+#root .s3-intro.is-photo .s3-intro-art.is-circle.is-bg-white{background:#fff!important}
+#root .s3-intro.is-photo .s3-intro-art.is-circle img{width:86%!important;height:86%!important;
+  max-width:86%!important;max-height:86%!important;min-width:0!important;min-height:0!important;
+  object-fit:contain!important;object-position:center center!important;
+  padding:0!important;margin:auto!important;display:block!important;border-radius:0!important;
+  background:none!important;filter:none!important;transform:none!important}
 body:has(.s3-intro) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 body:has(.saree-splash) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 """
