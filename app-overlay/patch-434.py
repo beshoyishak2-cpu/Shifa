@@ -91,6 +91,7 @@ def main():
     date_empty_class()
     logo_orange()
     login_padding()
+    s3auth_padding()
 
     if OPS.exists():
         ops = OPS.read_text(encoding="utf-8")
@@ -496,6 +497,26 @@ def login_padding():
         return
     css.write_text(t.rstrip() + "\n" + LOGIN_CSS, encoding="utf-8")
     print("434c: login padding applied")
+
+
+
+# ===== 434d: الهوامش كانت على كلاس غلط — شاشة الدخول الحقيقية .s3auth =====
+AUTH_CSS = """
+/* 434d-auth: شاشة الدخول الحقيقية هي .s3auth مش .saree-login — الهوامش هنا */
+.overlay.s3auth-overlay{padding-left:16px!important;padding-right:16px!important}
+@media(max-width:700px){.overlay.s3auth-overlay{padding-left:14px!important;padding-right:14px!important}}
+"""
+
+
+def s3auth_padding():
+    """s3auth_padding: هوامش أفقية لشاشة الدخول الفعلية."""
+    css = Path("src/style.css")
+    t = css.read_text(encoding="utf-8")
+    if "434d-auth" in t:
+        print("434d: s3auth padding already applied")
+        return
+    css.write_text(t.rstrip() + "\n" + AUTH_CSS, encoding="utf-8")
+    print("434d: s3auth padding applied")
 
 
 if __name__ == "__main__":
