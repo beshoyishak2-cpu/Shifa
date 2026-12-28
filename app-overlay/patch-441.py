@@ -177,13 +177,13 @@ body .mobile-bottom-nav:not(.saree-role-nav) button .s3-tab-ico svg{
   stroke:#F8FAFC!important;stroke-width:1.8;position:relative;z-index:1;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico{
-  top:calc(var(--s3h) * -0.0053)!important;
-  width:calc(var(--s3h) * 0.6947)!important;height:calc(var(--s3h) * 0.6947)!important;
+  top:calc(var(--s3h) * 0.079)!important;
+  width:calc(var(--s3h) * 0.675)!important;height:calc(var(--s3h) * 0.675)!important;
   background:#FF5A1F!important;box-shadow:none!important;border-radius:50%%!important;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico::before{opacity:1}
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico svg{
-  width:calc(var(--s3h) * 0.506)!important;height:calc(var(--s3h) * 0.506)!important;
+  width:calc(var(--s3h) * 0.491)!important;height:calc(var(--s3h) * 0.491)!important;
   background:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;
   stroke:#fff!important;stroke-width:1.9;transform:none!important;
 }
