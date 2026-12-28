@@ -278,6 +278,9 @@ jobs:
 
       - name: patch-438 (palette + nav defects + chart)
         run: python3 app-overlay/patch-438.py
+
+      - name: patch-439 (zero states, palette sweep, store status colours, offer chip)
+        run: python3 app-overlay/patch-439.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
