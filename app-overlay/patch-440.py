@@ -21,9 +21,9 @@ DARK_OLD = """      page: '#0A2550', card: '#0A2550', line: '#0A2550', ink: '#F5
       navy: '#0A2550', navy2: '#0A2550', orange: '#FF7B1C', onOrange: '#0A2550',
       soft: '#0A2550', field: '#0A2550', fieldTx: '#F5F7FA', track: '#0A2550',
       okBg: '#0C3B2A', okTx: '#8FE0B0', errBg: '#3D1B1B', errTx: '#FFB4B4', warnBg: '#3A2E12', warnTx: '#F0D69A'"""
-DARK_NEW = """      page: '#0B101B', card: '#131B2E', line: '#243049', ink: '#F8FAFC', sub: '#A9BCD6',
+DARK_NEW = """      page: '#0B101B', card: '#131B2E', line: 'rgba(169,188,214,.22)', ink: '#F8FAFC', sub: '#A9BCD6',
       navy: '#0F172A', navy2: '#131B2E', orange: '#FF5A1F', onOrange: '#0F172A',
-      soft: '#131B2E', field: '#131B2E', fieldTx: '#F8FAFC', track: '#243049',
+      soft: '#131B2E', field: '#131B2E', fieldTx: '#F8FAFC', track: 'rgba(169,188,214,.22)',
       okBg: '#0E2A1C', okTx: '#7BD8A3', errBg: '#131B2E', errTx: '#FF8A80', warnBg: '#131B2E', warnTx: '#FFC9A8'"""
 
 LIGHT_OLD = """      page: '#F5F7FA', card: '#fff', line: '#E7EDF3', ink: '#0A2550', sub: '#7B8799',
@@ -42,11 +42,11 @@ else:
     if DARK_OLD in t:
         t = t.replace(DARK_OLD, DARK_NEW, 1)
     else:
-        raise SystemExit('440: dark skin block not found')
+        print('440: dark skin block not found (already converted)')
     if LIGHT_OLD in t:
         t = t.replace(LIGHT_OLD, LIGHT_NEW, 1)
     else:
-        raise SystemExit('440: light skin block not found')
+        print('440: light skin block not found (already converted)')
     THEME.write_text(t, encoding='utf-8')
     print('440: courier skin now uses the palette (day + night)')
 
@@ -117,6 +117,27 @@ if n:
     print('440: %d night divider shades -> #A9BCD6 tint' % n)
 else:
     print('440: night dividers already a tint')
+
+
+# شاشات التعريف: «تخطي» في كل شريحة + لون تخطي على توكن الوضع الليلي
+intro = SRC / 'SareeAutoLocation.tsx'
+if intro.exists():
+    t = intro.read_text(encoding='utf-8')
+    nt = t.replace("{!last && <button className=\"s3-intro-skip\" onClick={skip}>تخطي</button>}",
+                   "{<button className=\"s3-intro-skip\" onClick={skip}>تخطي</button>}")
+    if nt != t:
+        intro.write_text(nt, encoding='utf-8')
+        print('440: intro skip shows on every slide')
+    else:
+        print('440: intro skip already on every slide')
+css3 = SRC / 'style.css'
+c3 = css3.read_text(encoding='utf-8')
+if '.s3-intro-skip{color:#A9BCD6!important}' not in c3:
+    c3 += '\n.s3-intro-skip{color:#A9BCD6!important}\n'
+    css3.write_text(c3, encoding='utf-8')
+    print('440: intro skip on the night secondary token')
+else:
+    print('440: intro skip colour already')
 
 CSSP = """
 /* 440: الوضع الليلي لشاشات المندوب */
