@@ -172,17 +172,19 @@ body .mobile-bottom-nav:not(.saree-role-nav) button .s3-tab-ico::before{
   z-index:-1;pointer-events:none;opacity:0;transition:opacity .2s ease;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button .s3-tab-ico svg{
-  width:calc(var(--s3h) * 0.36);height:calc(var(--s3h) * 0.36);
+  width:calc(var(--s3h) * 0.36)!important;height:calc(var(--s3h) * 0.36)!important;
+  background:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;
   stroke:#F8FAFC!important;stroke-width:1.8;position:relative;z-index:1;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico{
-  top:calc(var(--s3h) * 0.0816);
-  width:calc(var(--s3h) * 0.568);height:calc(var(--s3h) * 0.568);
-  background:#FF5A1F;box-shadow:none;
+  top:calc(var(--s3h) * 0.0816)!important;
+  width:calc(var(--s3h) * 0.568)!important;height:calc(var(--s3h) * 0.568)!important;
+  background:#FF5A1F!important;box-shadow:none!important;border-radius:50%%!important;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico::before{opacity:1}
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico svg{
-  width:calc(var(--s3h) * 0.50);height:calc(var(--s3h) * 0.50);
+  width:calc(var(--s3h) * 0.50)!important;height:calc(var(--s3h) * 0.50)!important;
+  background:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;
   stroke:#fff!important;stroke-width:1.9;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button .nav-cart-badge{
