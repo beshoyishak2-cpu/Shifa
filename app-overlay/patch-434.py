@@ -84,6 +84,13 @@ def main():
     merge_money_rows()
     banner_names()
     wording_fix()
+    s3c_dark_inputs()
+    date_bidi()
+    role_nav_padding()
+    date_placeholder_hide()
+    date_empty_class()
+    logo_orange()
+    login_padding()
 
     if OPS.exists():
         ops = OPS.read_text(encoding="utf-8")
@@ -286,6 +293,209 @@ def wording_fix():
         return
     f.write_text(t.replace(WORD_OLD, WORD_NEW, 1), encoding="utf-8")
     print("434: banner wording fixed")
+
+
+
+# ===== 434b: خانات الكوبون في الليلي + اتجاه خانات التاريخ + حشو أدوار التشغيل =====
+DARK_INPUT_CSS = """
+/* 434b-inputs: توحيد الألوان خلّى --line نفس لون الكارت، فخانات الفورم بقت بلا حدود في الليلي */
+.app.dark .form-panel input,.app.dark .form-panel select,.app.dark .form-panel textarea,
+.app.dark .dialog input,.app.dark .dialog select,.app.dark .dialog textarea,
+.app.dark .s3c-form input,.app.dark .s3c-form select,
+.app.dark .s3-coupon-admin input,.app.dark .s3-coupon-admin select{
+  background:#131C31!important;border:1px solid #243049!important;color:#F8FAFC!important}
+.app.dark .form-panel input::placeholder,.app.dark .s3c-form input::placeholder,.app.dark .dialog input::placeholder{color:#8FA3B4!important}
+.app.dark input[type="date"],.app.dark input[type="time"],.app.dark input[type="month"],.app.dark input[type="datetime-local"]{color:#F8FAFC!important}
+.app.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.app.dark input[type="time"]::-webkit-calendar-picker-indicator,
+.app.dark input[type="month"]::-webkit-calendar-picker-indicator{filter:invert(1) brightness(1.7);opacity:.9}
+"""
+BIDI_CSS = """
+/* 434b-date: خانات التاريخ كانت بتعرض «يوم/شهر/سنة» معكوسة (bidi) */
+input[type="date"],input[type="month"],input[type="time"],input[type="datetime-local"]{direction:rtl;unicode-bidi:plaintext;text-align:right}
+input[type="date"]::-webkit-datetime-edit,input[type="month"]::-webkit-datetime-edit,input[type="time"]::-webkit-datetime-edit{unicode-bidi:plaintext;direction:rtl}
+input[type="date"]::-webkit-datetime-edit-fields-wrapper{direction:rtl}
+"""
+PAD_CSS = """
+/* 434b-nav: حشو سفلي لكل شاشات التاجر/الأدمن/المندوب فوق الشريط العايم */
+#root .app.role-nav-enabled{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:700px){#root .app.role-nav-enabled{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}}
+"""
+
+
+def _append_css(marker: str, block: str, note: str) -> None:
+    css = Path("src/style.css")
+    t = css.read_text(encoding="utf-8")
+    if marker in t:
+        print("434b:", note, "already applied")
+        return
+    css.write_text(t.rstrip() + "\n" + block, encoding="utf-8")
+    print("434b:", note)
+
+
+def s3c_dark_inputs():
+    """s3c_dark_inputs: خانات الفورم ظاهرة في الليلي."""
+    _append_css("434b-inputs", DARK_INPUT_CSS, "dark form inputs fixed")
+
+
+def date_bidi():
+    """date_bidi: اتجاه خانات التاريخ في كل الشاشات."""
+    _append_css("434b-date", BIDI_CSS, "date fields direction fixed")
+
+
+def role_nav_padding():
+    """role_nav_padding: حشو سفلي لأدوار التشغيل فوق الشريط العايم."""
+    _append_css("434b-nav", PAD_CSS, "role screens bottom padding raised")
+
+
+
+# ===== 434b2: كروم بيرسم placeholder التاريخ العربي معكوس (باج في كروم نفسه، مش في الستايل) =====
+DATE_HIDE_CSS = """
+/* 434b2-date: نص placeholder خانة التاريخ العربي بيطلع معكوس في كروم — بنخفيه وبنكتب الصيغة في الليبل */
+input[type="date"]:placeholder-shown::-webkit-datetime-edit,
+input[type="month"]:placeholder-shown::-webkit-datetime-edit,
+input[type="time"]:placeholder-shown::-webkit-datetime-edit{opacity:0}
+"""
+LABEL_EDITS = [
+    ("SareeStoreCoupon.tsx", "<label>تاريخ الانتهاء (اختياري)", "<label>تاريخ الانتهاء — يوم/شهر/سنة (اختياري)"),
+    ("SareeFlow.tsx", "<label>تاريخ الانتهاء (اختياري)", "<label>تاريخ الانتهاء — يوم/شهر/سنة (اختياري)"),
+    ("SareeAds.tsx", "<label>من تاريخ", "<label>من تاريخ (يوم/شهر/سنة)"),
+    ("SareeAds.tsx", "<label>إلى تاريخ (سيبه فاضي لو مفتوح)", "<label>إلى تاريخ (يوم/شهر/سنة) — سيبه فاضي لو مفتوح"),
+]
+
+
+def date_placeholder_hide():
+    """date_placeholder_hide: إخفاء placeholder التاريخ المعكوس + الصيغة في الليبل."""
+    css = Path("src/style.css")
+    t = css.read_text(encoding="utf-8")
+    if "434b2-date" in t:
+        print("434b2: date placeholder already hidden")
+    else:
+        css.write_text(t.rstrip() + "\n" + DATE_HIDE_CSS, encoding="utf-8")
+        print("434b2: date placeholder hidden")
+    for name, old, new in LABEL_EDITS:
+        f = Path("src") / name
+        if not f.exists():
+            continue
+        txt = f.read_text(encoding="utf-8")
+        if new in txt:
+            continue
+        if old in txt:
+            f.write_text(txt.replace(old, new, 1), encoding="utf-8")
+            print("434b2:", name, "label updated")
+        else:
+            print("434b2:", name, "label anchor not found")
+
+
+
+# ===== 434b3: إخفاء نص التاريخ المعكوس عبر كلاس بيتفعّل لما الخانة فاضية =====
+DATE_EMPTY_CSS = """
+/* 434b3-date: النص العربي الافتراضي لخانة التاريخ بيطلع معكوس في كروم — بنخفيه والخانة فاضية */
+.s3-date-empty::-webkit-datetime-edit{opacity:0}
+"""
+DATE_RE = r'type="date" value=\{([A-Za-z0-9_.]+)\}'
+DATE_FILES = ["SareeStoreCoupon.tsx", "SareeFlow.tsx", "SareeAds.tsx", "SareeBadges.tsx"]
+
+
+def date_empty_class():
+    """date_empty_class: كلاس على خانة التاريخ يخفي النص المعكوس لما تكون فاضية."""
+    import re
+    css = Path("src/style.css")
+    c = css.read_text(encoding="utf-8")
+    if "434b3-date" in c:
+        print("434b3: date empty class css already applied")
+    else:
+        css.write_text(c.rstrip() + "\n" + DATE_EMPTY_CSS, encoding="utf-8")
+        print("434b3: date empty class css added")
+    total = 0
+    for name in DATE_FILES:
+        f = Path("src") / name
+        if not f.exists():
+            continue
+        t = f.read_text(encoding="utf-8")
+        if "s3-date-empty" in t:
+            continue
+        def repl(m):
+            v = m.group(1)
+            return "type=\"date\" className={%s ? 's3-date' : 's3-date s3-date-empty'} value={%s}" % (v, v)
+        new, n = re.subn(DATE_RE, repl, t)
+        if n:
+            f.write_text(new, encoding="utf-8")
+            total += n
+            print("434b3:", name, n, "date inputs")
+    if total == 0:
+        print("434b3: no date inputs matched")
+
+
+
+# ===== 434c: صور اللوجو لسه على البرتقالي القديم + هوامش شاشة الدخول =====
+OLD_ORANGE = ("#FF7B1C", "#ff7b1c")
+NEW_ORANGE = "#FF5A1F"
+LOGIN_CSS = """
+/* 434c-login: شاشة الدخول كانت بتمس الحواف — نفس هامش باقي الشاشات */
+.saree-login-overlay{padding-left:16px;padding-right:16px}
+@media(max-width:700px){.saree-login-overlay{padding-left:14px;padding-right:14px}}
+"""
+
+
+def _recolour_png(path):
+    """يرجّع عدد البكسلات المتغيرة، أو None لو Pillow مش موجود."""
+    try:
+        from PIL import Image
+    except Exception:
+        return None
+    im = Image.open(path).convert("RGBA")
+    px = im.load()
+    w, h = im.size
+    tgt = (255, 123, 28)
+    changed = 0
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            if abs(r - tgt[0]) < 26 and abs(g - tgt[1]) < 26 and abs(b - tgt[2]) < 26:
+                # نفس إزاحة الدرجة (g -33, b +3) على البكسل ونسخه، فالحواف الناعمة تفضل زي ما هي
+                ng = g - 33
+                nb = b + 3
+                px[x, y] = (r, 0 if ng < 0 else ng, 255 if nb > 255 else nb, a)
+                changed += 1
+    if changed:
+        im.save(path)
+    return changed
+
+
+def logo_orange():
+    """logo_orange: توحيد البرتقالي في صور اللوجو (SVG + PNG)."""
+    changed_files = []
+    for svg in sorted(Path("public/brand").glob("*.svg")):
+        t = svg.read_text(encoding="utf-8")
+        n = t
+        for old in OLD_ORANGE:
+            n = n.replace(old, NEW_ORANGE)
+        if n != t:
+            svg.write_text(n, encoding="utf-8")
+            changed_files.append(svg.name)
+    png_changed = 0
+    for png in sorted(Path("public/brand").glob("*.png")):
+        res = _recolour_png(png)
+        if res is None:
+            print("434c: Pillow missing — PNG recolour skipped")
+            break
+        if res:
+            png_changed += 1
+    print("434c: svg recoloured", changed_files, "png recoloured", png_changed)
+
+
+def login_padding():
+    """login_padding: هامش أفقي لشاشة الدخول."""
+    css = Path("src/style.css")
+    t = css.read_text(encoding="utf-8")
+    if "434c-login" in t:
+        print("434c: login padding already applied")
+        return
+    css.write_text(t.rstrip() + "\n" + LOGIN_CSS, encoding="utf-8")
+    print("434c: login padding applied")
 
 
 if __name__ == "__main__":

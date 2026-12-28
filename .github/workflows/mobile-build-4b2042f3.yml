@@ -271,8 +271,8 @@ jobs:
           /tmp/saree-brand-venv-early/bin/python app-overlay/patch-429.py
       - name: Courier design system v2 into the web bundle (before the build)
         run: SAREE_430_WEB_ONLY=1 python3 app-overlay/patch-430.py
-      - name: Palette unification, dark polish and merchant money lock (before the build)
-        run: python3 app-overlay/patch-434.py
+      - name: Palette unification, dark polish, merchant money lock and logo colours (before the build)
+        run: /tmp/saree-brand-venv-early/bin/python app-overlay/patch-434.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
