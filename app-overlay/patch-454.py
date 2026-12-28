@@ -5,7 +5,9 @@ from pathlib import Path
 
 BLOCK = r"""/* ===== 454: login margins and strip, admin-mode sheet, first-open white labels, courier name ===== */
 /* login: card full bleed, content on a 14dp line (42px at 3x), header stays full bleed */
-html body .overlay.s3auth-overlay .s3auth{width:100%!important;max-width:100%!important;margin:0!important;padding-left:0!important;padding-right:0!important;border-radius:0!important}
+html body .overlay.s3auth-overlay{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;padding:0!important}
+html body .overlay.s3auth-overlay .s3auth{width:100%!important;max-width:100%!important;min-width:0!important;flex:1 1 auto!important;margin:0!important;padding-left:0!important;padding-right:0!important;border-radius:0!important;box-sizing:border-box!important}
+html body .overlay.s3auth-overlay .s3auth-head{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important}
 html body .overlay.s3auth-overlay .s3auth-body{padding-left:14px!important;padding-right:14px!important}
 /* no scrollbar drawn over the login screen (RTL puts it on the left, over the button) */
 html:has(.overlay.s3auth-overlay),body:has(.overlay.s3auth-overlay){scrollbar-width:none!important;-ms-overflow-style:none!important}
