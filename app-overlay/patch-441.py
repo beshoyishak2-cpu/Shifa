@@ -183,9 +183,12 @@ body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico{
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico::before{opacity:1}
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico svg{
-  width:calc(var(--s3h) * 0.50)!important;height:calc(var(--s3h) * 0.50)!important;
+  width:calc(var(--s3h) * 0.37)!important;height:calc(var(--s3h) * 0.37)!important;
   background:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;
-  stroke:#fff!important;stroke-width:1.9;transform:translate(-1.5px,-2px);
+  stroke:#fff!important;stroke-width:1.9;transform:none!important;
+}
+html body .mobile-bottom-nav:not(.saree-role-nav){
+  background:transparent!important;background-color:transparent!important;
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button .nav-cart-badge{
   top:calc(var(--s3h) * 0.03);right:calc(50%% - var(--s3h) * 0.30);
