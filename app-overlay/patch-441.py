@@ -185,7 +185,7 @@ body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico::before{o
 body .mobile-bottom-nav:not(.saree-role-nav) button.active .s3-tab-ico svg{
   width:calc(var(--s3h) * 0.50)!important;height:calc(var(--s3h) * 0.50)!important;
   background:none!important;border-radius:0!important;box-shadow:none!important;padding:0!important;
-  stroke:#fff!important;stroke-width:1.9;
+  stroke:#fff!important;stroke-width:1.9;transform:translate(-1.5px,-2px);
 }
 body .mobile-bottom-nav:not(.saree-role-nav) button .nav-cart-badge{
   top:calc(var(--s3h) * 0.03);right:calc(50%% - var(--s3h) * 0.30);

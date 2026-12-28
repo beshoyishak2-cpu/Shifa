@@ -22,7 +22,6 @@ CSS_BLOCK = """
 body:has(.saree-splash) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 body:has(.s3-loc-overlay) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 body:has(.s3-intro) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
-.app.dark .s3auth-head,.dark .s3auth-head,html.s3-night .s3auth-head{background:var(--s3-dark)!important}
 #root .s3-role-driver .s3-mo-tab.on{background:#FF5A1F!important;border-color:#FF5A1F!important;color:#0F172A!important}
 #root .s3-role-driver .s3-mo-tab.on b{background:#0F172A!important;color:#fff!important}
 .app.dark #root .s3-role-driver .s3-mo-tab.on b{background:#0F172A!important;color:#fff!important}

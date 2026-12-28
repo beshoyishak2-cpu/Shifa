@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
-"""443: صورة شريحة «اطلب كل اللي بتحبه» جوه الدايرة (الصورة اللي بشوي بعتها زي ما هي).
+"""443: صور شرائح التعريف التلاتة جوه الدايرة (نسخة بشوي المعتمدة 7:51 م).
 
-- الصورة الأصلية بتتحط في public/intro/shop.jpg من ملف base64 (مفيش إعادة رسم ولا تعديل).
-- الشريحة بتستخدم الصورة الجديدة، والدوايرة بتبقى دايرة بيضاء والصورة جوّاها 90% من الدايرة.
+- الصور الأصلية اللي بعتها بشوي (base64 في الريبو) — مفيش إعادة رسم ولا فلتر ولا تدوير.
+- بس قص الهامش الزيادة حواليها (اتعمل قبل الرفع، والملفات في public/intro).
+- الصورة كلها بتبان جوه الدايرة (contain) من غير أي قص، بمقاس 86% من قطر الدايرة.
+- لون خلفية الدايرة = لون خلفية الصورة نفسها (أبيض للشريحة 1، #F8F9FB للشريحتين 2 و3).
+- الناف بار مخفي على شاشات التعريف والسبلاش.
 """
 from pathlib import Path
 import base64
@@ -11,54 +14,53 @@ ROOT = Path(__file__).resolve().parent.parent
 OV = ROOT / 'app-overlay'
 AUTO = ROOT / 'src' / 'SareeAutoLocation.tsx'
 CSS = ROOT / 'src' / 'style.css'
-OUT = ROOT / 'public' / 'intro' / 'shop.jpg'
-OUT2 = ROOT / 'public' / 'intro' / 'pay.jpg'
+OUTDIR = ROOT / 'public' / 'intro'
+OUTDIR.mkdir(parents=True, exist_ok=True)
 
-OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_bytes(base64.b64decode((OV / 'intro-shop.jpg.b64').read_text().strip()))
-OUT2.write_bytes(base64.b64decode((OV / 'intro-pay.jpg.b64').read_text().strip()))
-print('443: صورة الشريحة اتكتبت', OUT.stat().st_size, 'بايت')
-
-src = AUTO.read_text(encoding='utf-8')
-if '/intro/shop.jpg' not in src:
-    old = "{ img: '/intro/1.png', icon: 'bag', t: 'اطلب كل اللي بتحبه'"
-    new = "{ img: '/intro/shop.jpg', icon: 'bag', t: 'اطلب كل اللي بتحبه'"
-    assert old in src
-    src = src.replace(old, new, 1)
-    AUTO.write_text(src, encoding='utf-8')
-    print('443: مسار الصورة اتغيّر في الشريحة')
-
-old_pay = "{ img: '/intro/2.png', icon: 'cash', t: 'دفع سهل وسريع'"
-new_pay = "{ img: '/intro/pay.jpg', icon: 'cash', t: 'دفع سهل وسريع'"
-if old_pay in src:
-    src = src.replace(old_pay, new_pay, 1)
-    AUTO.write_text(src, encoding='utf-8')
-    print('443: صورة شريحة الدفع اتغيّرت')
-
-# كلاس زيادة للشريحة اللي فيها الصورة الجديدة بس
-if 'is-circle' not in src:
-    old2 = '<div className="s3-intro-art is-photo">'
-    if old2 in src:
-        src = src.replace(old2, "<div className={'s3-intro-art is-photo'+(String(s2.img).indexOf('/intro/')===0&&String(s2.img).indexOf('.jpg')>0?' is-circle':'')}>", 1)
-        AUTO.write_text(src, encoding='utf-8')
-        print('443: كلاس is-circle اتضاف')
-    else:
-        print('443: ملاحظة — كلاس الشريحة مش زي المتوقع، الشكل هيتظبط من CSS')
+for k in ('1', '2', '3'):
+    src = OV / ('intro-%s.jpg.b64' % k)
+    if src.exists():
+        (OUTDIR / (k + '.jpg')).write_bytes(base64.b64decode(src.read_text().strip()))
+print('443: صور الشرايح التلاتة اتكتبت في public/intro')
 
 src = AUTO.read_text(encoding='utf-8')
-src = src.replace("(s2.img==='/intro/shop.jpg'?' is-circle':'')", "(String(s2.img).indexOf('/intro/')===0&&String(s2.img).indexOf('.jpg')>0?' is-circle':'')")
+pairs = [
+    ("{ img: '/intro/shop.jpg', icon: 'bag'", "{ img: '/intro/1.jpg', icon: 'bag'"),
+    ("{ img: '/intro/1.png', icon: 'bag'", "{ img: '/intro/1.jpg', icon: 'bag'"),
+    ("{ img: '/intro/pay.jpg', icon: 'cash'", "{ img: '/intro/2.jpg', icon: 'cash'"),
+    ("{ img: '/intro/2.png', icon: 'cash'", "{ img: '/intro/2.jpg', icon: 'cash'"),
+    ("{ img: '/intro/3.png', icon: 'mark'", "{ img: '/intro/3.jpg', icon: 'mark'"),
+]
+for old, new in pairs:
+    if old in src:
+        src = src.replace(old, new, 1)
 AUTO.write_text(src, encoding='utf-8')
+print('443: مسارات الشرايح اتظبطت')
+
+# كلاس الدايرة + خلفية الشريحة الأولى (أبيض)
+src = AUTO.read_text(encoding='utf-8')
+old_cls = "<div className=\"s3-intro-art is-photo\">"
+new_cls = "<div className={'s3-intro-art is-photo is-circle'+(String(s2.img)==='/intro/1.jpg'?' is-bg-white':'')}>"
+if old_cls in src:
+    src = src.replace(old_cls, new_cls, 1)
+elif "s3-intro-art is-photo'+(String(s2.img).indexOf('/intro/')===0" in src:
+    import re
+    src = re.sub(r"<div className=\{'s3-intro-art is-photo'\+\(String\(s2\.img\)[^}]*\}>", new_cls, src, count=1)
+AUTO.write_text(src, encoding='utf-8')
+print('443: كلاس الدايرة اتظبط')
 
 CSS_BLOCK = """
-/* ===== 443: شريحة «اطلب كل اللي بتحبه» — الصورة جوه دايرة، 90% من الدايرة ===== */
+/* ===== 443: صور شرائح التعريف جوه دايرة، 86% من القطر، من غير قص ===== */
 #root .s3-intro-art.is-circle{width:78%!important;max-width:330px!important;aspect-ratio:1/1!important;
   height:auto!important;min-height:0!important;margin:56px auto 0!important;border-radius:50%!important;
-  background:#fff!important;box-shadow:0 18px 44px rgba(10,37,80,.35)!important;overflow:hidden!important;
+  background:#F8F9FB!important;box-shadow:0 18px 44px rgba(10,37,80,.35)!important;overflow:hidden!important;
   display:grid!important;place-items:center!important}
+#root .s3-intro-art.is-circle.is-bg-white{background:#fff!important}
+#root .s3-intro-art.is-circle img{width:86%!important;height:86%!important;max-width:86%!important;
+  max-height:86%!important;object-fit:contain!important;object-position:center center!important;
+  padding:0!important;margin:auto!important;display:block}
 body:has(.s3-intro) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
 body:has(.saree-splash) .mobile-bottom-nav:not(.saree-role-nav){display:none!important}
-#root .s3-intro-art.is-circle img{width:90%!important;height:90%!important;max-width:90%!important;
-  max-height:90%!important;object-fit:contain!important;padding:0!important;margin:0 auto!important;display:block}
 """
 css = CSS.read_text(encoding='utf-8')
 marker = '/* ===== 443:'
