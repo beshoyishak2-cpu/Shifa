@@ -26,8 +26,6 @@ import os
 
 from pathlib import Path
 
-from PIL import Image
-
 ROOT = Path.cwd()
 AND = ROOT / "android/app/src/main/res"
 NAVY = (10, 37, 80)          # #0A2550
@@ -84,6 +82,7 @@ def patch_styles():
 
 
 def main():
+    from PIL import Image  # native part only; the web-only run needs no Pillow
     if not AND.is_dir():
         raise SystemExit("430: android res folder missing")
 
@@ -409,8 +408,11 @@ def main_431():
 
 
 if __name__ == "__main__":
-    if os.path.isdir(os.path.join(str(ROOT), "android/app/src/main/res")):
-        main()          # شاشة الإطلاق (نفس 430)
+    # SAREE_430_WEB_ONLY=1 -> web bundle part only (CSS + role classes). Runs before the build.
+    if os.environ.get("SAREE_430_WEB_ONLY") == "1":
+        print("430 native part skipped: web-only run")
+    elif os.path.isdir(os.path.join(str(ROOT), "android/app/src/main/res")):
+        main()
     else:
         print("430 part skipped: android res folder missing")
     main_431()
