@@ -316,6 +316,54 @@ CSS = r"""/* ===================== design system v2 (patch-431) ================
 .s3-role-driver .saree-rider-offer{order:0!important}
 .s3-role-driver .saree-empty-card{order:0!important}
 .s3-role-driver .saree-rider-week{order:0!important}
+
+/* 431e — avatar glyph, availability strip contrast, header spacing, phone field guard */
+.s3-role-driver .saree-rider-avatar{transform:none!important;direction:rtl!important;unicode-bidi:isolate!important;text-align:center!important;line-height:1!important;margin-inline-start:10px!important}
+.s3-role-driver .saree-rider-online{order:2!important;margin-inline-start:auto!important;display:flex!important;align-items:center!important;gap:8px!important}
+.s3-role-driver .saree-rider-id{order:1!important;margin-inline-end:auto!important}
+/* light mode: strip clearly separated from the cards below */
+.s3-role-driver .s3-offline{background:#FFF3ED!important;border:1px solid #FFC9AE!important;box-shadow:0 2px 10px rgba(255,90,31,.08)!important;margin-bottom:14px!important}
+.s3-role-driver .s3-offline button{background:#FF5A1F!important;color:#fff!important;box-shadow:0 2px 8px rgba(255,90,31,.35)!important}
+/* dark mode: stronger contrast for the strip and its button */
+.app.dark.s3-role-driver .s3-offline{background:#1E1420!important;border:1px solid rgba(255,90,31,.55)!important}
+.app.dark.s3-role-driver .s3-offline b{color:#FF8A5B!important}
+.app.dark.s3-role-driver .s3-offline small{color:#CBB9B2!important}
+.app.dark.s3-role-driver .s3-offline button{background:#FF6A33!important;color:#0B101B!important;font-weight:900!important;box-shadow:0 0 0 1px rgba(255,255,255,.25) inset!important}
+/* login phone field: keep a guaranteed gap before the +20 badge on narrow screens */
+.saree-login-phone input{padding-inline-end:10px!important}
+.saree-login-prefix{margin-inline-start:4px!important}
+
+/* 431f — splash loading indicator: continuous motion for the whole loading state, RTL sweep */
+.saree-splash-dots i{animation:saree-dot8 1.05s ease-in-out infinite!important}
+.saree-splash-dots i:nth-of-type(1){animation-delay:0s!important}
+.saree-splash-dots i:nth-of-type(2){animation-delay:.15s!important}
+.saree-splash-dots i:nth-of-type(3){animation-delay:.3s!important}
+.saree-splash-dots b{animation:saree-pill8 1.4s ease-in-out infinite!important;transform-origin:center!important}
+@keyframes saree-dot8{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+@keyframes saree-pill8{0%{transform:translateX(0);opacity:.92}50%{transform:translateX(-18px);opacity:1}100%{transform:translateX(0);opacity:.92}}
+@media (prefers-reduced-motion:reduce){.saree-splash-dots i,.saree-splash-dots b{animation:none!important}}
+
+/* 431g — courier header avatar: person icon instead of the name initial */
+.s3-role-driver .saree-rider-avatar{background:#0F172A!important;color:#fff!important;display:grid!important;place-items:center!important;line-height:0!important;text-align:center!important}
+.app.dark.s3-role-driver .saree-rider-avatar{background:#0F172A!important}
+.s3-role-driver .saree-rider-avatar svg{width:20px!important;height:20px!important;display:block!important;fill:none!important;stroke:#fff!important;stroke-width:2!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+
+/* 431h — review round 3: avatar icon, active tabs, order-card customer line */
+#root .s3-role-driver .saree-rider-avatar{background:#0F172A!important;color:#fff!important}
+.s3-role-driver .saree-rider-avatar svg{width:21px!important;height:21px!important;stroke-width:1.9px!important}
+/* active tab: same orange in light and dark, solid white label */
+#root .s3-role-driver .s3-order-chips .s3-mo-tab.on,
+#root .s3-role-driver .s3-order-chips .s3-mo-tab.on{background:#FF5A1F!important;border-color:#FF5A1F!important;color:#fff!important;font-weight:900!important;opacity:1!important}
+#root .s3-role-driver .s3-order-chips .s3-mo-tab.on b,
+#root .s3-role-driver .s3-order-chips .s3-mo-tab.on b{background:#fff!important;color:#FF5A1F!important;font-weight:900!important}
+/* customer name + phone on one line, wraps only when it really must */
+.s3-role-driver .cap-cust{flex-direction:row!important;flex-wrap:wrap!important;align-items:baseline!important;gap:2px 8px!important;min-width:0!important}
+.s3-role-driver .cap-nums{flex-wrap:wrap!important;gap:2px 10px!important;min-width:0!important}
+.s3-role-driver .cap-nums em{white-space:nowrap!important}
+.s3-role-driver .cap-line{align-items:center!important}
+
+/* 431i — courier performance: readable dark progress track (orange unchanged) */
+#root .app.dark .s3-perf-track{background:#1E4F78!important}
 """
 
 
@@ -393,6 +441,26 @@ def patch_app_431():
     if o5 in s:
         s = s.replace(o5, n5, 1)
         n += 1
+
+    # 5) courier header avatar: person icon instead of the name initial (visual only)
+    o6 = '<span className="saree-avatar saree-rider-avatar">{String(customer.name||' + "'" + 'ك' + "'" + ').trim().charAt(0)}</span>'
+    n6 = '<span className="saree-avatar saree-rider-avatar"><UserRound size={20} strokeWidth={2} aria-hidden="true"/></span>'
+    if o6 in s:
+        s = s.replace(o6, n6, 1)
+        n += 1
+
+    # 6) courier performance: class hook on the progress track (dark-mode contrast)
+    pf = os.path.join(SRC, 'SareeCaptainPerformance.tsx')
+    if os.path.exists(pf):
+        with open(pf, encoding='utf-8') as f:
+            t = f.read()
+        o7 = "<div style={{ height: 10, borderRadius: 999, background: P.track, overflow: " + chr(39) + "hidden" + chr(39) + " }}>"
+        n7 = "<div className=" + chr(34) + "s3-perf-track" + chr(34) + " style={{ height: 10, borderRadius: 999, background: P.track, overflow: " + chr(39) + "hidden" + chr(39) + " }}>"
+        if o7 in t:
+            t = t.replace(o7, n7, 1)
+            with open(pf, 'w', encoding='utf-8') as f:
+                f.write(t)
+            n += 1
 
     with open(p, 'w', encoding='utf-8') as f:
         f.write(s)
