@@ -297,6 +297,8 @@ jobs:
 
       - name: patch-451 (empty cart real buttons + hot search chips outline)
         run: python3 app-overlay/patch-451.py
+      - name: patch-452 (white labels on orange buttons)
+        run: python3 app-overlay/patch-452.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |

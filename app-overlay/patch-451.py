@@ -33,7 +33,7 @@ html body .app.dark .saree-chips.saree-hot button,.app.dark .saree-chips.saree-h
 ROOT = Path(__file__).resolve().parent.parent
 CSS = ROOT / 'src' / 'style.css'
 
-TAGS = ('441', '442', '443', '450', '451')
+TAGS = ('441', '442', '443', '450', '451', '452')
 
 def _strip(css, tag, tags):
     """remove the block that starts at the tag comment, up to the next known tag or EOF"""
