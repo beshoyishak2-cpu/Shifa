@@ -177,6 +177,7 @@ html.s3-night,html.s3-night body,html.s3-night #root{background:#0B101B!importan
 #root .s3-intro.is-photo .s3-intro-skip{color:#A9BCD6!important}
 #root .s3-intro .s3-intro-cta,#root .s3-intro .s3-intro-next{box-shadow:none!important}
 #root .s3-intro{background-image:linear-gradient(168deg,#0F172A 0%,rgba(169,188,214,.10) 48%,#0F172A 100%)!important}
+#root .app.dark .s3-perf-track{background:rgba(169,188,214,.22)!important}
 """
 for f in sorted(SRC.rglob('*.tsx')):
     t = f.read_text(encoding='utf-8')
