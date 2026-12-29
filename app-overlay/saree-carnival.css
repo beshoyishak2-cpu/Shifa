@@ -837,9 +837,9 @@
 .s3c-card-xs .s3c-card-titles b { font-size: 15.5px; }
 .s3c-card-xs .s3c-card-titles small { font-size: 9.5px; }
 .s3c-card-xs .s3c-chip { padding: 4px 7px; font-size: 10.5px; border-radius: 10px; }
-.s3c-card-xs .s3c-days { margin: 7px 0 6px; gap: 4px; }
-.s3c-card-xs .s3c-day { padding: 2px 0; border-radius: 8px; max-width: 34px; }
-.s3c-card-xs .s3c-day b { font-size: 9.5px; }
-.s3c-card-xs .s3c-day i { font-size: 8px; }
+.s3c-card-xs .s3c-days { margin: 7px 0 8px; gap: 4px; flex: 0 0 auto; }
+.s3c-card-xs .s3c-day { padding: 3px 0 4px; border-radius: 8px; max-width: 36px; min-height: 30px; justify-content: center; }
+.s3c-card-xs .s3c-day b { font-size: 9.5px; line-height: 1.1; }
+.s3c-card-xs .s3c-day i { font-size: 8px; line-height: 1; }
 .s3c-card-xs .s3c-card-cta { padding: 8px 10px; border-radius: 11px; font-size: 12.5px; }
 .s3c-card-xs .s3c-card-cta i { font-size: 9px; padding: 1px 5px; }
