@@ -48,12 +48,57 @@ function joinDate(iso: string) {
   }
 }
 
+// هوية الحساب المشتركة بين «حسابي» و«ملفي الشخصي»:
+// الاسم: profiles.full_name (بيوصل في name) ← الاسم المحفوظ على الجهاز (بياناتي وعناويني) ← «عميل».
+// تاريخ الانضمام: profiles.created_at ← تاريخ إنشاء الحساب من الجلسة لو مفيش صف في profiles.
+export function useAccountIdentity(o: { signedIn: boolean; userId: string | null; name: string }) {
+  const [joined, setJoined] = useState('');
+  const [deviceName, setDeviceName] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('shifa:customer');
+      if (!raw) { setDeviceName(''); return; }
+      const v = JSON.parse(raw);
+      setDeviceName(String((v && v.name) || '').trim());
+    } catch { setDeviceName(''); }
+  }, [o.name]);
+
+  useEffect(() => {
+    if (!supabase || !o.signedIn) { setJoined(''); return; }
+    let alive = true;
+    const sb = supabase;
+    const fromSession = async () => {
+      const { data } = await sb.auth.getUser();
+      const c = (data?.user as any)?.created_at;
+      if (alive && c) setJoined(String(c));
+    };
+    if (o.userId) {
+      sb.from('profiles').select('created_at').eq('id', o.userId).maybeSingle().then(({ data }: any) => {
+        if (!alive) return;
+        if (data?.created_at) setJoined(String(data.created_at));
+        else void fromSession();
+      }, () => { void fromSession(); });
+    } else {
+      void fromSession();
+    }
+    return () => { alive = false; };
+  }, [o.signedIn, o.userId]);
+
+  const displayName = String(o.name || '').trim() || deviceName || 'عميل';
+  return {
+    displayName,
+    initial: o.signedIn ? (displayName.trim().slice(0, 1) || 'ع') : 'ز',
+    when: joined ? joinDate(joined) : ''
+  };
+}
+
 export default function SareeAccount(props: SareeAccountProps) {
   const { signedIn, userId, name, city, dark, onToggleDark } = props;
   const [loy, setLoy] = useState<Loy>(null);
   const [credit, setCredit] = useState(0);
   const [walletOn, setWalletOn] = useState(false);
-  const [joined, setJoined] = useState('');
+  const id = useAccountIdentity({ signedIn, userId, name });
 
   useEffect(() => {
     if (!supabase) return;
@@ -66,7 +111,6 @@ export default function SareeAccount(props: SareeAccountProps) {
     if (!signedIn) {
       setLoy(null);
       setCredit(0);
-      setJoined('');
       return () => { alive = false; };
     }
     const load = async () => {
@@ -79,11 +123,6 @@ export default function SareeAccount(props: SareeAccountProps) {
       if (!c.error) setCredit(Number(c.data || 0));
     };
     void load();
-    if (userId) {
-      sb.from('profiles').select('created_at').eq('id', userId).maybeSingle().then(({ data }: any) => {
-        if (alive && data?.created_at) setJoined(String(data.created_at));
-      }, () => null);
-    }
     const onLoy = () => void load();
     window.addEventListener('saree3:loyalty', onLoy);
     return () => { alive = false; window.removeEventListener('saree3:loyalty', onLoy); };
@@ -94,8 +133,9 @@ export default function SareeAccount(props: SareeAccountProps) {
   ).length;
   const points = loy?.points || 0;
   const spunToday = !!loy && !!loy.signed_in && !!loy.spinned_today;
-  const initial = signedIn ? (String(name || '').trim().slice(0, 1) || 'ع') : 'ز';
-  const when = joined ? joinDate(joined) : '';
+  const initial = id.initial;
+  const when = id.when;
+  const displayName = signedIn ? id.displayName : 'زائر';
 
   return (
     <div className="s3a" dir="rtl">
@@ -103,7 +143,7 @@ export default function SareeAccount(props: SareeAccountProps) {
         <div className="s3a-head-row">
           <span className="s3a-avatar" aria-hidden="true">{initial}</span>
           <div className="s3a-who">
-            <h1>{signedIn ? (name || 'عميل') : 'زائر'}</h1>
+            <h1>{displayName}</h1>
             {signedIn && when
               ? <p className="s3a-since"><CalendarDays size={12} /> عضو من <b>{when}</b></p>
               : <p className="s3a-since">{signedIn ? (city || 'سريع') : 'لسه مسجلش الدخول · ' + (city || 'سريع')}</p>}

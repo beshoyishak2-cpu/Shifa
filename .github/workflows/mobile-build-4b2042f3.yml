@@ -365,6 +365,14 @@ jobs:
           cp -f app-overlay/SareeAccount.tsx src/SareeAccount.tsx
           cp -f app-overlay/saree-account.css src/saree-account.css
           python3 app-overlay/patch-510.py
+      - name: patch-511 (my profile screen)
+        run: |
+          cp -f app-overlay/SareeAccount.tsx src/SareeAccount.tsx
+          cp -f app-overlay/SareeProfileScreen.tsx src/SareeProfileScreen.tsx
+          cp -f app-overlay/SareeDeleteRequests.tsx src/SareeDeleteRequests.tsx
+          cp -f app-overlay/sareeNotifPref.ts src/sareeNotifPref.ts
+          cp -f app-overlay/saree-account.css src/saree-account.css
+          python3 app-overlay/patch-511.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
