@@ -253,10 +253,10 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
 
 // ───────────────────────────── مسار النقاط ─────────────────────────────
 function PointsPath({ points }: { points: number }) {
-  // مسار واحد واضح: الرقم جنب المحطة، والنقطة الحالية علامة على نفس الخط
+  // مسار واحد واضح: الهدية آخر الخط، المحطات متساوية، وكل كلام متوسّط تحت محطته
   const stops = MILESTONES;
-  const posOf = (v: number) => 30 + stops.indexOf(v) * 20;
-  const curPos = 10 + (Math.min(points, stops[stops.length - 1]) / stops[stops.length - 1]) * 80;
+  const last = stops[stops.length - 1];
+  const curPos = 10 + (Math.min(points, last) / last) * 80; // نسبة من اليمين
   const next = stops.find((v) => points < v);
   const fill = Math.max(0, Math.min(100, ((curPos - 10) / 80) * 100));
   return (
@@ -264,32 +264,34 @@ function PointsPath({ points }: { points: number }) {
       <span className="s3c-rail" aria-hidden="true">
         <i style={{ width: fill + '%' }} />
       </span>
+      <div className="s3c-lane">
+        <span className="s3c-cell" aria-hidden="true" />
+        {stops.map((v) => (
+            <span
+              key={v}
+              className={'s3c-cell s3c-stop' + (points >= v ? ' is-done' : '') + (v === next ? ' is-next' : '')}
+            >
+              <i className="s3c-dot" aria-hidden="true" />
+              <small className="s3c-lbl">{num(v)} نقطة</small>
+              {v === next && <em className="s3c-lbl s3c-lbl-next">الجاية</em>}
+            </span>
+          ))}
+        <span className="s3c-cell s3c-gift-end">
+          <span className="s3c-gift-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24">
+              <path d="M3 11h18v9H3z" fill="currentColor" opacity=".9" />
+              <path d="M2 7h20v4H2z" fill="currentColor" />
+              <path d="M11 7v13M13 7v13" stroke="#fff" strokeWidth="1.6" />
+              <path d="M12 7c-2.4 0-4-1-4-2.4C8 3.3 9 2.6 10 2.6c1.6 0 2 2 2 4.4zm0 0c2.4 0 4-1 4-2.4 0-1.3-1-2-2-2-1.6 0-2 2-2 4.4z" fill="currentColor" />
+            </svg>
+          </span>
+          <small className="s3c-lbl s3c-lbl-gift">هدية</small>
+        </span>
+      </div>
       <span className="s3c-you" style={{ right: curPos + '%' }}>
         <small>أنت هنا</small>
-        <b>{num(points)}</b>
         <i aria-hidden="true" />
-      </span>
-      {stops.map((v) => (
-        <span
-          key={v}
-          className={'s3c-stop' + (points >= v ? ' is-done' : '') + (v === next ? ' is-next' : '')}
-          style={{ right: posOf(v) + '%' }}
-        >
-          <i aria-hidden="true" />
-          <small>{num(v)} نقطة</small>
-          {v === next && <em>الجاية</em>}
-        </span>
-      ))}
-      <span className="s3c-gift-end" style={{ right: '90%' }}>
-        <span aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="24" height="24">
-            <path d="M3 11h18v9H3z" fill="currentColor" opacity=".9" />
-            <path d="M2 7h20v4H2z" fill="currentColor" />
-            <path d="M11 7v13M13 7v13" stroke="#fff" strokeWidth="1.6" />
-            <path d="M12 7c-2.4 0-4-1-4-2.4C8 3.3 9 2.6 10 2.6c1.6 0 2 2 2 4.4zm0 0c2.4 0 4-1 4-2.4 0-1.3-1-2-2-2-1.6 0-2 2-2 4.4z" fill="currentColor" />
-          </svg>
-        </span>
-        <small>هدية</small>
+        <b>{num(points)}</b>
       </span>
     </div>
   );

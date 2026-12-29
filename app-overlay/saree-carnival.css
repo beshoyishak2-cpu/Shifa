@@ -606,8 +606,8 @@
 }
 .s3c-rail {
   position: absolute;
-  left: 8%;
-  right: 8%;
+  left: 10%;
+  right: 10%;
   top: calc(47% - 4px);
   height: 8px;
   border-radius: 8px;
@@ -622,19 +622,23 @@
   border-radius: 8px;
   background: linear-gradient(90deg, var(--s3c-orange2), var(--s3c-orange));
 }
-.s3c-stop,
-.s3c-you,
-.s3c-gift-end {
-  position: absolute;
-  top: 47%;
-  width: 0;
-  height: 0;
-}
-.s3c-stop > i {
+.s3c-lane {
   position: absolute;
   left: 0;
+  right: 0;
+  top: 47%;
+  display: flex;
+}
+.s3c-cell {
+  flex: 1 1 0;
+  position: relative;
+  height: 0;
+}
+.s3c-dot {
+  position: absolute;
+  left: 50%;
   top: 0;
-  transform: translate(50%, -50%);
+  transform: translate(-50%, -50%);
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -642,40 +646,59 @@
   background: #0c1729;
   box-sizing: border-box;
 }
-.s3c-stop.is-done > i {
+.s3c-stop.is-done > .s3c-dot {
   background: var(--s3c-orange);
   box-shadow: 0 0 0 4px rgba(255, 90, 31, 0.18);
 }
-.s3c-stop > small {
+.s3c-lbl {
   position: absolute;
-  top: 18px;
-  left: 0;
-  transform: translateX(50%);
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
   font-size: 10.5px;
   font-weight: 700;
   color: var(--s3c-sub);
   white-space: nowrap;
 }
-.s3c-stop.is-next > small {
+.s3c-stop.is-next > .s3c-lbl {
   color: var(--s3c-orange);
   font-weight: 900;
 }
-.s3c-stop > em {
-  position: absolute;
-  top: 34px;
-  left: 0;
-  transform: translateX(50%);
+.s3c-lbl-next {
+  top: 31px;
   font-style: normal;
   font-size: 9px;
   font-weight: 800;
   color: var(--s3c-orange);
-  white-space: nowrap;
+}
+.s3c-lbl-gift {
+  top: 30px;
+}
+.s3c-gift-ic {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #ff8a3d, var(--s3c-orange));
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(255, 90, 31, 0.35);
+}
+.s3c-you {
+  position: absolute;
+  top: 47%;
+  width: 0;
+  height: 0;
 }
 .s3c-you > i {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(50%, -50%);
+  transform: translate(-50%, -50%);
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -686,9 +709,9 @@
 }
 .s3c-you > b {
   position: absolute;
-  top: -36px;
-  right: 0;
-  transform: none;
+  left: 0;
+  top: 14px;
+  transform: translateX(-50%);
   font-size: 15px;
   font-weight: 900;
   color: var(--s3c-ink);
@@ -696,42 +719,18 @@
 }
 .s3c-you > small {
   position: absolute;
-  top: -54px;
-  right: 0;
-  transform: none;
+  left: 0;
+  top: -34px;
+  transform: translateX(-50%);
   font-size: 9.5px;
   font-weight: 700;
   color: var(--s3c-sub);
   white-space: nowrap;
 }
-.s3c-gift-end > span {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(180deg, #ff8a3d, var(--s3c-orange));
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(255, 90, 31, 0.35);
-}
-.s3c-gift-end > small {
-  position: absolute;
-  top: 30px;
-  left: 0;
-  transform: translateX(50%);
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--s3c-sub);
-  white-space: nowrap;
-}
-.s3c-light .s3c-stop > i {
+.s3c-light .s3c-stop > .s3c-dot {
   background: #ffffff;
 }
-.s3c-light .s3c-gift-end > small,
+.s3c-light .s3c-gift-end > .s3c-lbl,
 .s3c-light .s3c-you > small {
   color: #4a5f7e;
 }
@@ -1075,7 +1074,7 @@ body.s3c-open {
   pointer-events: none;
   z-index: 0;
 }
-.s3c-screen > *:not(.s3c-rays):not(.s3c-confetti) {
+.s3c-screen > *:not(.s3c-rays):not(.s3c-confetti):not(.s3c-sheet-wrap) {
   position: relative;
   z-index: 1;
 }
