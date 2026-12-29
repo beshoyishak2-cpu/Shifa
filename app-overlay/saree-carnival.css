@@ -566,8 +566,8 @@
 }
 .s3c-rail {
   position: absolute;
-  left: 9%;
-  right: 9%;
+  left: 8%;
+  right: 8%;
   top: 96px;
   height: 8px;
   border-radius: 8px;

@@ -255,10 +255,10 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
 function PointsPath({ points }: { points: number }) {
   // مسار واحد واضح: الرقم جنب المحطة، والنقطة الحالية علامة على نفس الخط
   const stops = MILESTONES;
-  const posOf = (v: number) => 28 + stops.indexOf(v) * 23;
-  const curPos = 11 + (Math.min(points, stops[stops.length - 1]) / stops[stops.length - 1]) * 73;
+  const posOf = (v: number) => 30 + stops.indexOf(v) * 20;
+  const curPos = 10 + (Math.min(points, stops[stops.length - 1]) / stops[stops.length - 1]) * 80;
   const next = stops.find((v) => points < v);
-  const fill = Math.max(0, Math.min(100, ((curPos - 11) / 73) * 100));
+  const fill = Math.max(0, Math.min(100, ((curPos - 10) / 80) * 100));
   return (
     <div className="s3c-path">
       <span className="s3c-rail" aria-hidden="true">
@@ -280,7 +280,7 @@ function PointsPath({ points }: { points: number }) {
           {v === next && <em>الجاية</em>}
         </span>
       ))}
-      <span className="s3c-gift-end" style={{ right: '88%' }}>
+      <span className="s3c-gift-end" style={{ right: '90%' }}>
         <span aria-hidden="true">
           <svg viewBox="0 0 24 24" width="24" height="24">
             <path d="M3 11h18v9H3z" fill="currentColor" opacity=".9" />
