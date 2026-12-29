@@ -345,6 +345,8 @@ jobs:
         run: python3 app-overlay/patch-484.py
       - name: patch-485 (update notice from GitHub, Arabic error messages, favorites dock visible)
         run: python3 app-overlay/patch-485.py
+      - name: patch-486 (forced update screen, latest build from GitHub)
+        run: python3 app-overlay/patch-486.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
