@@ -92,10 +92,10 @@ APP.write_text(app, encoding='utf-8')
 # 7) الستايل
 css_add = '''
 /* patch-481: بلوك هيدر الرئيسية (كسول) — «التوصيل لـ» + العنوان وخانة البحث */
-#root header.s3h-hero{flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px 8px;border-bottom:0;border-radius:0;min-height:0;background:#0F172A;color:#fff;position:relative;top:auto;z-index:5}
-#root .s3h-searchbar-slot{position:relative;height:70px}
-#root .s3h-searchbar{background:#0F172A;padding:8px 16px 14px;border-radius:0 0 24px 24px;display:flex;align-items:center}
-#root .s3h-searchbar.s3h-pinned{position:fixed;top:0;left:0;right:0;z-index:60;box-shadow:0 6px 18px rgba(15,23,42,.18)}
+#root header.s3h-hero{flex-wrap:wrap;align-items:center;gap:10px;padding:__HPT__px 16px __HPB__px!important;min-height:0!important;border-bottom:0;border-radius:0;background:#0F172A;color:#fff;position:relative;top:auto;z-index:5}
+#root .s3h-searchbar-slot{position:relative;height:__SLOT__px}
+#root .s3h-searchbar{background:#0F172A;padding:__SBT__px 16px __SBB__px;border-radius:0 0 24px 24px;display:flex;align-items:center}
+#root .s3h-searchbar.s3h-pinned{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:60;box-shadow:0 6px 18px rgba(15,23,42,.18)}
 #root .s3h-searchbar.s3h-hero-orange{background:#FF5A1F!important}
 #root header.s3h-hero.s3h-hero-orange{background:#FF5A1F!important}
 #root header.s3h-hero .s3h-loc{display:flex;align-items:center;gap:6px;flex:none;background:transparent;border:0;padding:2px 0;margin:0;font:inherit;cursor:pointer;max-width:100%}
@@ -119,8 +119,19 @@ css_add = '''
 #root .app.dark .s3h-searchbar .s3h-search{background:#0F172A;border-color:rgba(248,250,252,.08)}
 #root .app.dark .s3h-searchbar.s3h-hero-orange .s3h-search{background:#fff}
 '''
+import os as _os
+_TRIM = int(_os.environ.get('S3H_TRIM', '12') or 0)
+if _TRIM == 12:
+    _hpt, _hpb, _sbt, _sbb = 12, 8, 6, 10
+elif _TRIM == 24:
+    _hpt, _hpb, _sbt, _sbb = 8, 4, 4, 8
+else:
+    _hpt, _hpb, _sbt, _sbb = 12, 8, 6, 10
+for _k, _v in (('__HPT__', _hpt), ('__HPB__', _hpb), ('__SBT__', _sbt), ('__SBB__', _sbb), ('__SLOT__', 48 + _sbt + _sbb)):
+    css_add = css_add.replace(_k, str(_v))
+
 if 'patch-481: بلوك هيدر الرئيسية' not in css:
     css = css.rstrip() + '\n' + css_add
 CSS.write_text(css, encoding='utf-8')
 
-print('patch-481 v2 applied (hero=' + 'navy' + ')')
+print('patch-481 applied (hero=navy, trim=%d, block=%dpx)' % (_TRIM, _hpt + _hpb + 48 + _sbt + _sbb))
