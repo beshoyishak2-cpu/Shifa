@@ -264,6 +264,7 @@ jobs:
           python3 app-overlay/patch-426.py
           python3 app-overlay/patch-427.py
           python3 app-overlay/patch-428.py
+          python3 app-overlay/patch-432.py
       - name: Unify brand assets with the approved app palette
         run: |
           python3 -m venv /tmp/saree-brand-venv-early
@@ -357,6 +358,8 @@ jobs:
         run: python3 app-overlay/patch-490.py
       - name: patch-491 (home header per reference + categories card)
         run: python3 app-overlay/patch-491.py
+      - name: patch-509 (ads placement wiring, JPEG upload path, app banner removed, home location line)
+        run: python3 app-overlay/patch-509-ads.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
@@ -425,6 +428,8 @@ jobs:
         run: |
           /tmp/saree-brand-venv/bin/python app-overlay/patch-430.py
       - run: python3 app-overlay/patch-android-location-permissions.py
+      - name: Camera + media permissions for the ad photo picker
+        run: python3 app-overlay/patch-android-camera-permissions.py
       - name: Prepare Android for background location tracking
         run: |
           if [ -f app-overlay/patch-android-background-location.py ]; then
