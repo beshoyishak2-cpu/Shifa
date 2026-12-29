@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""patch-485: تنبيه التحديث من مصدر واحد، رسايل خطأ عربية، الشريط السفلي في المفضلة، والأقسام الفاضية.
+"""patch-485: رسايل خطأ عربية في الأربع مسارات، والشريط السفلي يفضل ظاهر في شاشة المفضلة.
 
-1) SareeUpdateNotice: آخر إصدار منشور من GitHub releases/latest (مفيش رقم ثابت في الكود)،
-   والإعداد القديم في الداتابيز يفضل fallback لو الشبكة فشلت.
-2) رسايل الخطأ الخام: الشكوى، كود الدعوة وقت التسجيل، إخفاء/إرجاع الطلب، وتسجيل الوصول —
+1) رسايل الخطأ الخام: الشكوى، كود الدعوة وقت التسجيل، إخفاء/إرجاع الطلب، وتسجيل الوصول —
    تبقى جملة عربية واضحة، والنص التقني يتكتب في سجل المشاكل.
-3) المفضلة: الشريط السفلي يظهر فوق الشاشة، والمحتوى يسكرول فوقه.
+2) المفضلة: الشريط السفلي يظهر فوق الشاشة، والمحتوى يسكرول فوقه.
 """
 from pathlib import Path
 
@@ -13,66 +11,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 APP = SRC / 'App.tsx'
 CSS = SRC / 'style.css'
-NOTICE = SRC / 'SareeUpdateNotice.tsx'
 AUTH = SRC / 'SareeGoogleAuth.tsx'
 HIDDEN = SRC / 'sareeHidden.ts'
 LIVE = SRC / 'sareeLive.ts'
-
-# ---------- 1) تنبيه التحديث ----------
-notice = NOTICE.read_text(encoding='utf-8')
-if 'latestPublishedBuild' not in notice:
-    anchor = "const KEY = 'saree3:update-dismissed';\n"
-    assert notice.count(anchor) == 1, 'update notice KEY anchor'
-    helpers = anchor + """
-const RELEASES_API = 'https://api.github.com/repos/beshoyishak2-cpu/Shifa/releases/latest';
-const LATEST_CACHE_KEY = 'saree3:latest-build-cache';
-const LATEST_CACHE_MS = 12 * 60 * 60 * 1000;
-
-/** رقم البناء من تاج الـrelease، مثال: saree-store-501 -> 501 */
-function buildFromRelease(tag: unknown, name?: unknown) {
-  const t = String(tag || '') + ' ' + String(name || '');
-  const m = /(\\d{2,6})(?!.*\\d)/.exec(t);
-  return m ? Number(m[1]) : 0;
-}
-
-/** آخر إصدار منشور فعلاً — المصدر الوحيد، ومفيش رقم ثابت في الكود. */
-async function latestPublishedBuild(): Promise<number> {
-  try {
-    const raw = localStorage.getItem(LATEST_CACHE_KEY);
-    if (raw) {
-      const j = JSON.parse(raw);
-      const n = Number(j && j.n ? j.n : 0);
-      if (n > 0 && Date.now() - Number((j && j.t) || 0) < LATEST_CACHE_MS) return n;
-    }
-  } catch { /* كاش قديم */ }
-  try {
-    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => ctl.abort(), 5000) : null;
-    const res = await fetch(RELEASES_API, { signal: ctl ? ctl.signal : undefined, headers: { Accept: 'application/vnd.github+json' } });
-    if (timer) clearTimeout(timer);
-    if (!res.ok) return 0;
-    const j: any = await res.json();
-    const n = buildFromRelease(j && j.tag_name, j && j.name);
-    if (n > 0) { try { localStorage.setItem(LATEST_CACHE_KEY, JSON.stringify({ n, t: Date.now() })); } catch { /* */ } }
-    return n;
-  } catch { return 0; }
-}
-"""
-    notice = notice.replace(anchor, helpers, 1)
-
-    old_read = """      try {
-        if (!supabase) return;
-"""
-    assert notice.count(old_read) == 1, 'update notice db read anchor'
-    new_read = """      try {
-        const published = await latestPublishedBuild();
-        if (live && published > 0) { setLatest(published); return; }
-      } catch { /* الشبكة قطعت — نرجع لقيمة الإعداد */ }
-      try {
-        if (!supabase) return;
-"""
-    notice = notice.replace(old_read, new_read, 1)
-    NOTICE.write_text(notice, encoding='utf-8')
 
 # ---------- 2) رسايل الخطأ ----------
 app = APP.read_text(encoding='utf-8')
