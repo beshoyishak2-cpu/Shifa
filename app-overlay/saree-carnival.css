@@ -42,7 +42,7 @@
 
 .s3c-rays {
   position: absolute;
-  inset: -30% -10%;
+  inset: -30% 0;
   background: repeating-conic-gradient(from 0deg at 50% 62%, var(--s3c-ray) 0deg 7deg, transparent 7deg 14deg);
   opacity: 0.75;
   pointer-events: none;
@@ -197,7 +197,11 @@
   inset: 0;
   z-index: 260;
   overflow-y: auto;
-  padding: 14px 14px 26px;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px));
   background: radial-gradient(120% 70% at 50% 20%, #241408 0%, transparent 55%), linear-gradient(170deg, var(--s3c-bg) 0%, var(--s3c-bg2) 120%);
   color: var(--s3c-ink);
 }
@@ -263,6 +267,8 @@
 /* العجلة */
 .s3c-wheel {
   position: relative;
+  align-self: center;
+  margin-top: auto;
   width: min(86vw, 340px);
   margin: 4px auto 8px;
   aspect-ratio: 1;
@@ -364,7 +370,7 @@
   cursor: default;
 }
 .s3c-btn-spin {
-  margin: 10px 0 12px;
+  margin: 12px 0 12px;
 }
 .s3c-btn-redeem {
   margin: 12px 0;
@@ -385,9 +391,13 @@
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
+  width: 100%;
+  min-width: 0;
 }
 .s3c-stat {
   flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   border-radius: 14px;
   padding: 10px 6px;
   text-align: center;
@@ -472,7 +482,7 @@
   margin-top: 10px;
 }
 .s3c-foot {
-  margin: 12px 0 0;
+  margin: 12px 0 4px;
   text-align: center;
   font-size: 11px;
   color: var(--s3c-sub);
@@ -657,11 +667,14 @@
 .s3c-sheet-top {
   position: relative;
   overflow: hidden;
-  --s3c-ray: rgba(255, 255, 255, 0.16);
+  --s3c-ray: rgba(255, 255, 255, 0.24);
   padding: 16px 16px 22px;
   text-align: center;
   color: #fff;
   background: linear-gradient(180deg, #ff7a35, var(--s3c-orange));
+}
+.s3c-sheet-top .s3c-rays {
+  opacity: 1;
 }
 .s3c-sheet-top small {
   display: block;
@@ -729,4 +742,65 @@
 .s3c-sheet .s3c-btn-ghost {
   background: #eef2f6;
   color: #0f172a;
+}
+
+/* الوضع الفاتح: شرائح الأيام والشرارات أوضح وما تتداخلش مع العنوان */
+.app:not(.dark) .s3c-screen .s3c-day {
+  background: #fff;
+  border-color: #f0d8c8;
+  color: #5b6b7c;
+}
+.app:not(.dark) .s3c-screen .s3c-day-done {
+  border-color: rgba(255, 90, 31, 0.55);
+  color: var(--s3c-orange);
+}
+.app:not(.dark) .s3c-screen .s3c-pill-flame,
+.app:not(.dark) .s3c-screen .s3c-back {
+  background: #fff;
+  border: 1px solid #f0d8c8;
+  color: #0f172a;
+}
+.app:not(.dark) .s3c-screen .s3c-day b {
+  color: inherit;
+}
+.s3c-screen .s3c-days {
+  margin-top: 2px;
+}
+.s3c-node-next {
+  width: 54px;
+  height: 54px;
+  border: 2px dashed var(--s3c-orange);
+  color: var(--s3c-orange);
+  background: rgba(255, 90, 31, 0.1);
+  font-size: 13px;
+}
+.s3c-node-next::after {
+  content: 'الجاية';
+  position: absolute;
+  bottom: -16px;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--s3c-sub);
+}
+.s3c-hub-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 30%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* كل صناديق اللعبة بحساب الحدود جوه العرض (التطبيق مش بيضبطها عامة) */
+.s3c-card, .s3c-card *, .s3c-screen, .s3c-screen *, .s3c-sheet, .s3c-sheet * {
+  box-sizing: border-box;
+}
+.s3c-hub-logo {
+  width: 44%;
+  height: 44%;
+}
+.s3c-stats {
+  padding: 0 1px;
 }

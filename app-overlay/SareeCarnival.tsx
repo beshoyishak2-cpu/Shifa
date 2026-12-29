@@ -203,7 +203,6 @@ export function SareeCouponSheet({
 
 // ───────────────────────────── العجلة ─────────────────────────────
 function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) {
-  const dk = useSareeDark();
   const R = 104;
   const C = 120;
   const slice = (i: number) => {
@@ -245,26 +244,19 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
           })}
         </g>
         <circle cx={C} cy={C} r={40} className="s3c-wheel-hub" />
-        <image
-          href={dk ? '/brand/saree-trip-bike-dark.svg' : '/brand/saree-trip-bike.svg'}
-          x={C - 26}
-          y={C - 22}
-          width={52}
-          height={44}
-          preserveAspectRatio="xMidYMid meet"
-        />
       </svg>
+      <img className="s3c-hub-logo" src="/brand/saree-trip-bike.svg" alt="" aria-hidden="true" />
     </div>
   );
 }
 
 // ───────────────────────────── مسار النقاط ─────────────────────────────
 const SLOTS = [
-  { x: 262, y: 268 },
-  { x: 150, y: 232 },
-  { x: 92, y: 158 },
-  { x: 140, y: 92 },
-  { x: 238, y: 44 }
+  { x: 268, y: 272 },
+  { x: 158, y: 236 },
+  { x: 96, y: 168 },
+  { x: 152, y: 100 },
+  { x: 248, y: 48 }
 ];
 
 function PointsPath({ points }: { points: number }) {
