@@ -126,7 +126,7 @@
   display: flex;
   gap: 6px;
   justify-content: center;
-  margin: 12px 0 10px;
+  margin: 8px 0 8px;
   direction: rtl;
 }
 .s3c-day {
@@ -201,7 +201,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 0 14px calc(96px + env(safe-area-inset-bottom, 0px));
   background: radial-gradient(120% 70% at 50% 20%, #241408 0%, transparent 55%), linear-gradient(170deg, var(--s3c-bg) 0%, var(--s3c-bg2) 120%);
   color: var(--s3c-ink);
 }
@@ -210,15 +210,24 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 6px 0 12px;
+  margin: 0 -14px 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.55));
+  border-bottom: 1px solid var(--s3c-card-line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.app:not(.dark) .s3c-screen .s3c-head {
+  background: linear-gradient(180deg, #ffffff, #fff3ea);
+  border-bottom: 1px solid #f0d8c8;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 .s3c-back {
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid var(--s3c-card-line);
-  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--s3c-ink);
   display: grid;
   place-items: center;
@@ -269,6 +278,7 @@
   position: relative;
   align-self: center;
   margin-top: auto;
+  max-height: 31vh;
   width: min(86vw, 340px);
   margin: 4px auto 8px;
   aspect-ratio: 1;
@@ -370,7 +380,7 @@
   cursor: default;
 }
 .s3c-btn-spin {
-  margin: 12px 0 12px;
+  margin: 10px 0 10px;
 }
 .s3c-btn-redeem {
   margin: 12px 0;
@@ -390,7 +400,7 @@
 .s3c-stats {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   width: 100%;
   min-width: 0;
 }
@@ -482,7 +492,7 @@
   margin-top: 10px;
 }
 .s3c-foot {
-  margin: 12px 0 4px;
+  margin: 8px 0 2px;
   text-align: center;
   font-size: 11px;
   color: var(--s3c-sub);
