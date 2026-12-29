@@ -349,6 +349,8 @@ jobs:
         run: python3 app-overlay/patch-486.py
       - name: patch-487 (receipt review note shown in the admin receipts history)
         run: python3 app-overlay/patch-487.py
+      - name: patch-488 (bottom dock tabs close the favorites sheet)
+        run: python3 app-overlay/patch-488.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
