@@ -127,7 +127,7 @@ export function SareeCarnivalCard({ onOpen }: { onOpen: () => void }) {
   const canSpin = !!state?.signed_in && !state.spinned_today;
   return (
     <div
-      className="s3c-card"
+      className="s3c-card s3c-card-xxs"
       role="button"
       tabIndex={0}
       aria-label="كرنفال سريع — لفة مجانية كل يوم"

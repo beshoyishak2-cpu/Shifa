@@ -787,10 +787,13 @@
 .s3c-node-next::after {
   content: 'الجاية';
   position: absolute;
-  top: -15px;
+  top: 50%;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
   font-size: 9px;
   font-weight: 800;
   color: var(--s3c-sub);
+  white-space: nowrap;
 }
 .s3c-hub-logo {
   position: absolute;
