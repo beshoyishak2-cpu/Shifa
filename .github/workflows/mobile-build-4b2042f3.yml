@@ -337,6 +337,8 @@ jobs:
           python3 app-overlay/patch-480.py
       - name: patch-481 (home header block - location and search)
         run: python3 app-overlay/patch-481.py
+      - name: patch-482 (login screen - orange block, navy bag logo)
+        run: python3 app-overlay/patch-482.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
