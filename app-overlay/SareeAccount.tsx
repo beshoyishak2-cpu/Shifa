@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import {
+  CalendarDays, ChevronLeft, ClipboardList, Gift, Heart, MapPin,
+  MessageCircle, Moon, Star, Tag, UserRound, Wallet
+} from 'lucide-react';
+import { supabase } from './lib/supabase';
+import './saree-account.css';
+
+// 510: شاشة «حسابي» الجديدة — هيدر بالاسم وتاريخ الانضمام، ٣ كروت (كوبونات/نقاط/محفظة)،
+// كارت اللعبة، كارت «هات صاحبك»، وقائمة «عام». الأرقام كلها من السيرفر
+// (saree_loyalty_state وsaree_my_credit) وبتتكتب بأرقام لاتينية زي باقي التطبيق.
+// كل سطر بيودّي على شاشة موجودة فعلًا — مفيش سطر «قريباً».
+// كارت «محفظتي» بيظهر بس لما المحفظة تكون مفتوحة من إعدادات التطبيق.
+
+type Coupon = { code: string; status?: string; expires_at: string };
+type Loy = { signed_in: boolean; points: number; spinned_today: boolean; coupons: Coupon[] } | null;
+
+export type SareeAccountProps = {
+  signedIn: boolean;
+  userId: string | null;
+  name: string;
+  city: string;
+  dark: boolean;
+  onToggleDark: () => void;
+  onGame: () => void;
+  onReferral: () => void;
+  onOrders: () => void;
+  onFavorites: () => void;
+  onAddresses: () => void;
+  onProfile: () => void;
+  onSupport: () => void;
+  onLogin: () => void;
+  favoritesCount: number;
+  ordersCount: number;
+  addressName: string;
+};
+
+const NUM = (n: number) => String(Math.max(0, Math.round(Number(n) || 0)));
+const money = (n: number) => NUM(n) + ' ج.م';
+
+function joinDate(iso: string) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  try {
+    return new Date(t).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch {
+    return '';
+  }
+}
+
+export default function SareeAccount(props: SareeAccountProps) {
+  const { signedIn, userId, name, city, dark, onToggleDark } = props;
+  const [loy, setLoy] = useState<Loy>(null);
+  const [credit, setCredit] = useState(0);
+  const [walletOn, setWalletOn] = useState(false);
+  const [joined, setJoined] = useState('');
+
+  useEffect(() => {
+    if (!supabase) return;
+    let alive = true;
+    const sb = supabase;
+    sb.from('saree_app_config').select('value').eq('key', 'customer_wallet_enabled').maybeSingle().then(({ data }: any) => {
+      if (!alive) return;
+      setWalletOn(String((data as any)?.value ?? '').toLowerCase().replace(/"/g, '') === 'true');
+    }, () => null);
+    if (!signedIn) {
+      setLoy(null);
+      setCredit(0);
+      setJoined('');
+      return () => { alive = false; };
+    }
+    const load = async () => {
+      const [l, c] = await Promise.all([
+        sb.rpc('saree_loyalty_state'),
+        sb.rpc('saree_my_credit')
+      ]);
+      if (!alive) return;
+      if (!l.error && l.data) setLoy(l.data as Loy);
+      if (!c.error) setCredit(Number(c.data || 0));
+    };
+    void load();
+    if (userId) {
+      sb.from('profiles').select('created_at').eq('id', userId).maybeSingle().then(({ data }: any) => {
+        if (alive && data?.created_at) setJoined(String(data.created_at));
+      }, () => null);
+    }
+    const onLoy = () => void load();
+    window.addEventListener('saree3:loyalty', onLoy);
+    return () => { alive = false; window.removeEventListener('saree3:loyalty', onLoy); };
+  }, [signedIn, userId]);
+
+  const activeCoupons = (loy?.coupons || []).filter(
+    (c) => (!c.status || c.status === 'active') && Date.parse(c.expires_at) > Date.now()
+  ).length;
+  const points = loy?.points || 0;
+  const spunToday = !!loy && !!loy.signed_in && !!loy.spinned_today;
+  const initial = signedIn ? (String(name || '').trim().slice(0, 1) || 'ع') : 'ز';
+  const when = joined ? joinDate(joined) : '';
+
+  return (
+    <div className="s3a" dir="rtl">
+      <div className="s3a-head">
+        <div className="s3a-head-row">
+          <span className="s3a-avatar" aria-hidden="true">{initial}</span>
+          <div className="s3a-who">
+            <h1>{signedIn ? (name || 'عميل') : 'زائر'}</h1>
+            {signedIn && when
+              ? <p className="s3a-since"><CalendarDays size={12} /> عضو من <b>{when}</b></p>
+              : <p className="s3a-since">{signedIn ? (city || 'سريع') : 'لسه مسجلش الدخول · ' + (city || 'سريع')}</p>}
+          </div>
+          {!signedIn && <button type="button" className="s3a-login" onClick={props.onLogin}>تسجيل الدخول</button>}
+        </div>
+      </div>
+
+      <div className={'s3a-cards' + (walletOn && signedIn ? '' : ' s3a-cards-2')}>
+        <button type="button" className="s3a-stat" onClick={props.onGame}>
+          <span className="s3a-ico"><Tag size={18} /></span>
+          <span className="s3a-val">{NUM(activeCoupons)}</span>
+          <span className="s3a-lbl">كوبون متاح</span>
+        </button>
+        <button type="button" className="s3a-stat" onClick={props.onGame}>
+          <span className="s3a-ico"><Star size={18} /></span>
+          <span className="s3a-val">{NUM(points)}</span>
+          <span className="s3a-lbl">نقاط ولاء</span>
+        </button>
+        {walletOn && signedIn && (
+          <button type="button" className="s3a-stat" onClick={props.onReferral}>
+            <span className="s3a-ico"><Wallet size={18} /></span>
+            <span className="s3a-val">{money(credit)}</span>
+            <span className="s3a-lbl">محفظتي</span>
+          </button>
+        )}
+      </div>
+
+      <button type="button" className="s3a-play" onClick={props.onGame}>
+        <span className="s3a-play-txt">
+          <span className="s3a-play-h">العب واكسب <i>{NUM(points)} نقاط</i></span>
+          <span className="s3a-play-p">{!signedIn ? 'سجّل دخولك عشان تلف العجلة وتكسب كوبونات' : spunToday ? 'لفت النهاردة خلصت · بكرة لفة جديدة' : 'لفتك المجانية مستنية · اكسب كوبونات'}</span>
+        </span>
+        <span className="s3a-play-btn">لف العجلة<ChevronLeft size={15} /></span>
+      </button>
+
+      <button type="button" className="s3a-invite" onClick={props.onReferral}>
+        <span className="s3a-invite-ico"><Gift size={20} /></span>
+        <span className="s3a-invite-txt">
+          <b>هات صاحبك واكسب</b>
+          <small>كل صاحب يستلم أول طلب تكسب رصيد</small>
+        </span>
+        <ChevronLeft size={17} className="s3a-chev" />
+      </button>
+
+      <div className="s3a-sec-title"><b>عام</b><small>حسابك وإعداداتك</small></div>
+
+      <div className="s3a-list">
+        <button type="button" className="s3a-row" onClick={props.onProfile}>
+          <span className="s3a-row-ico"><UserRound size={17} /></span>
+          <span className="s3a-row-lab">الملف الشخصي</span>
+          <ChevronLeft size={17} className="s3a-chev" />
+        </button>
+        <button type="button" className="s3a-row" onClick={props.onAddresses}>
+          <span className="s3a-row-ico"><MapPin size={17} /></span>
+          <span className="s3a-row-lab">عناويني</span>
+          <span className="s3a-row-meta">{props.addressName || 'المنزل'}</span>
+          <ChevronLeft size={17} className="s3a-chev" />
+        </button>
+        <button type="button" className="s3a-row" onClick={props.onFavorites}>
+          <span className="s3a-row-ico"><Heart size={17} /></span>
+          <span className="s3a-row-lab">المفضلة</span>
+          <span className="s3a-row-meta">{NUM(props.favoritesCount)} منتج</span>
+          <ChevronLeft size={17} className="s3a-chev" />
+        </button>
+        <button type="button" className="s3a-row" onClick={props.onOrders}>
+          <span className="s3a-row-ico"><ClipboardList size={17} /></span>
+          <span className="s3a-row-lab">طلباتي</span>
+          <span className="s3a-row-meta">{NUM(props.ordersCount)} طلب</span>
+          <ChevronLeft size={17} className="s3a-chev" />
+        </button>
+        <button type="button" className="s3a-row" onClick={props.onSupport}>
+          <span className="s3a-row-ico"><MessageCircle size={17} /></span>
+          <span className="s3a-row-lab">الدعم والمساعدة</span>
+          <ChevronLeft size={17} className="s3a-chev" />
+        </button>
+        <button type="button" className="s3a-row" onClick={onToggleDark} aria-pressed={dark}>
+          <span className="s3a-row-ico"><Moon size={17} /></span>
+          <span className="s3a-row-lab">الوضع الليلي</span>
+          <span className={'s3a-switch' + (dark ? ' on' : '')} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}

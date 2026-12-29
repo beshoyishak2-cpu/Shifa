@@ -1,0 +1,116 @@
+/* 510: شاشة «حسابي» — نفس ألوان التطبيق ومقاساته، والوضع الليلي من متغيراته.
+   البادئة s3a- عشان مفيش تعارض مع أي كلاس قديم في style.css. */
+
+.s3a{
+  display:flex;flex-direction:column;
+  --s3a-bg:#F4F7FB;--s3a-card:#fff;--s3a-line:#E3E9EF;--s3a-ink:#0F172A;--s3a-muted:#5B6B7C;
+  --s3a-soft:#FFE1D1;--s3a-chip:#F1F5FA;--s3a-shadow:0 6px 18px rgba(15,23,42,.07);
+  color:var(--s3a-ink);
+}
+.app.dark .s3a{
+  --s3a-bg:#0B101B;--s3a-card:#131B2E;--s3a-line:rgba(169,188,214,.16);--s3a-ink:#F8FAFC;--s3a-muted:#A9BCD6;
+  --s3a-soft:rgba(255,90,31,.14);--s3a-chip:rgba(255,255,255,.06);--s3a-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+
+/* الهيدر */
+.s3a-head{
+  position:relative;padding:14px 16px 26px;
+  background:#FF5A1F;
+  color:#fff;border-bottom-left-radius:26px;border-bottom-right-radius:26px;overflow:hidden;
+}
+.app.dark .s3a-head{background:#16202E}
+.s3a-head::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 88% 0%,rgba(255,255,255,.18) 0%,transparent 58%);
+}
+.s3a-head-row{position:relative;display:flex;align-items:center;gap:12px;z-index:1}
+.s3a-avatar{
+  width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:#fff;color:#FF5A1F;font-size:24px;font-weight:900;
+  box-shadow:0 8px 20px rgba(15,23,42,.18),0 0 0 3px rgba(255,255,255,.22) inset;
+}
+.s3a-who{flex:1;min-width:0}
+.s3a-who h1{margin:0;font-size:19px;font-weight:900;letter-spacing:0;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s3a-since{margin:3px 0 0;font-size:11px;font-weight:700;color:rgba(255,255,255,.92);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.s3a-since b{color:#fff;font-weight:900;background:rgba(255,255,255,.18);padding:1px 7px;border-radius:7px}
+.s3a-login{
+  position:relative;z-index:1;flex:none;background:#fff;color:#FF5A1F;border-radius:999px;
+  padding:8px 12px;font-size:11px;font-weight:900;box-shadow:0 6px 16px rgba(15,23,42,.18);
+}
+
+/* الكروت */
+.s3a-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0 14px;margin-top:-18px;position:relative;z-index:2}
+.s3a-cards-2{grid-template-columns:repeat(2,1fr)}
+.s3a-stat{
+  background:var(--s3a-card);border:1px solid var(--s3a-line);border-radius:16px;padding:12px 8px 11px;
+  display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:var(--s3a-shadow);
+  color:var(--s3a-ink);text-align:center;min-width:0;
+}
+.s3a-ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--s3a-soft);color:#FF5A1F;flex:none}
+.s3a-val{font-size:17px;font-weight:900;line-height:1;color:var(--s3a-ink);white-space:nowrap}
+.s3a-lbl{font-size:10px;font-weight:800;color:var(--s3a-muted);text-align:center;line-height:1.2}
+
+/* العب واكسب */
+.s3a-play{
+  margin:12px 14px 0;border-radius:18px;padding:13px 14px;display:flex;align-items:center;gap:12px;
+  background:linear-gradient(115deg,#17233B 0%,#0F172A 62%);color:#fff;position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.06);text-align:right;
+}
+.app:not(.dark) .s3a-play{box-shadow:0 10px 24px rgba(15,23,42,.22)}
+.app.dark .s3a-play{background:linear-gradient(115deg,#1B2A47 0%,#131B2E 62%)}
+.s3a-play::after{
+  content:'';position:absolute;left:-30px;top:-40px;width:130px;height:130px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,90,31,.35),transparent 66%);
+}
+.s3a-play-txt{flex:1;min-width:0;position:relative;z-index:1;display:flex;flex-direction:column}
+.s3a-play-h{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#fff}
+.s3a-play-h i{
+  font-style:normal;font-size:10.5px;font-weight:800;color:#FFC34B;
+  background:rgba(255,195,75,.14);padding:3px 8px;border-radius:999px;white-space:nowrap;
+}
+.s3a-play-p{margin-top:4px;font-size:10.5px;font-weight:700;color:#A9BCD6;line-height:1.5}
+.s3a-play-btn{
+  position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;gap:2px;
+  background:linear-gradient(180deg,#FF8A3D,#FF5A1F);color:#fff;border-radius:999px;
+  padding:9px 10px 9px 8px;font-size:11.5px;font-weight:900;box-shadow:0 8px 18px rgba(255,90,31,.35);
+}
+
+/* هات صاحبك */
+.s3a-invite{
+  margin:10px 14px 0;border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:11px;
+  background:var(--s3a-soft);border:1px solid rgba(255,90,31,.18);text-align:right;color:var(--s3a-ink);
+}
+.app.dark .s3a-invite{background:var(--s3a-card);border-color:rgba(255,90,31,.34)}
+.s3a-invite-ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(255,90,31,.16);color:#FF5A1F}
+.s3a-invite-txt{flex:1;min-width:0}
+.s3a-invite-txt b{display:block;font-size:12.5px;font-weight:900;color:var(--s3a-ink)}
+.s3a-invite-txt small{display:block;margin-top:2px;font-size:10px;font-weight:700;color:var(--s3a-muted);line-height:1.45}
+.s3a-chev{color:var(--s3a-muted);opacity:.75;flex:none}
+
+/* عنوان القسم */
+.s3a-sec-title{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
+.s3a-sec-title b{font-size:13px;font-weight:900;color:var(--s3a-ink)}
+.s3a-sec-title small{font-size:10px;font-weight:700;color:var(--s3a-muted)}
+
+/* القائمة */
+.s3a-list{
+  margin:0 14px;background:var(--s3a-card);border:1px solid var(--s3a-line);
+  border-radius:16px;overflow:hidden;box-shadow:var(--s3a-shadow);
+}
+.s3a-row{
+  width:100%;display:flex;align-items:center;gap:11px;padding:11px 13px;
+  border-top:1px solid var(--s3a-line);background:transparent;color:var(--s3a-ink);text-align:right;
+}
+.s3a-row:first-child{border-top:0}
+.s3a-row-ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--s3a-chip);color:var(--s3a-ink)}
+.s3a-row-lab{flex:1;min-width:0;font-size:12px;font-weight:800;color:var(--s3a-ink)}
+.s3a-row-meta{font-size:10px;font-weight:700;color:var(--s3a-muted);white-space:nowrap}
+.s3a-switch{width:36px;height:20px;border-radius:999px;background:var(--s3a-line);position:relative;flex:none;transition:background .15s}
+.s3a-switch.on{background:#FF5A1F}
+.s3a-switch::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.s3a-switch.on::after{transform:translateX(16px)}
+
+/* على الموبايل الشاشة بتاخد العرض كله من غير هوامش الـlayout */
+@media (max-width:650px){
+  .s3a{margin:-4px -11px 0}
+}

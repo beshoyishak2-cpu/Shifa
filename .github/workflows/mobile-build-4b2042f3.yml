@@ -360,6 +360,11 @@ jobs:
         run: python3 app-overlay/patch-491.py
       - name: patch-509 (ads placement wiring, JPEG upload path, app banner removed, home location line)
         run: python3 app-overlay/patch-509-ads.py
+      - name: patch-510 (account screen)
+        run: |
+          cp -f app-overlay/SareeAccount.tsx src/SareeAccount.tsx
+          cp -f app-overlay/saree-account.css src/saree-account.css
+          python3 app-overlay/patch-510.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
