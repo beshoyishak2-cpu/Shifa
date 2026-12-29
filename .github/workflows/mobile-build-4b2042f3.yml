@@ -339,6 +339,8 @@ jobs:
         run: python3 app-overlay/patch-481.py
       - name: patch-482 (login screen - orange block, navy bag logo)
         run: python3 app-overlay/patch-482.py
+      - name: patch-483 (status bar safe area - pinned search bar band + header top padding)
+        run: python3 app-overlay/patch-483.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
