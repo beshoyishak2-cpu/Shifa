@@ -29,7 +29,7 @@ app = app.replace(old, new, 1)
 old = 'function SareeWorkSection(){'
 assert app.count(old) == 1, 'SareeWorkSection anchor'
 block = '''/* patch-481: لون بلوك هيدر الرئيسية — 'navy' أو 'orange' */
-const SAREE_HOME_HERO: 'navy' | 'orange' = 'navy';
+const SAREE_HOME_HERO: 'navy' | 'orange' = 'orange';
 
 /* patch-481: «التوصيل لـ» + العنوان + سهم — بياخد مكان اللوجو في هيدر الرئيسية */
 function SareeHomeLocButton(){
@@ -104,20 +104,19 @@ css_add = '''
 #root header.s3h-hero .s3h-loc-txt b{font-size:16px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:196px}
 #root header.s3h-hero .s3h-loc-chev{display:grid;place-items:center;width:16px;height:16px;color:#fff;opacity:.9;flex:none}
 #root header.s3h-hero .s3h-loc-chev svg{display:block;width:16px;height:16px}
-#root header.s3h-hero.s3h-hero-orange .s3h-loc-txt small,#root header.s3h-hero.s3h-hero-orange .s3h-loc-txt b,#root header.s3h-hero.s3h-hero-orange .s3h-loc-chev{color:#0F172A}
 #root header.s3h-hero .icon-btn{color:#fff}
-#root header.s3h-hero.s3h-hero-orange .icon-btn{color:#0F172A}
 #root header.s3h-hero .saree-bell{background:rgba(255,255,255,.18);border-radius:999px}
-#root header.s3h-hero.s3h-hero-orange .saree-bell{background:rgba(255,255,255,.45)}
 #root#root#root header.s3h-hero .head-login{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.4)!important;color:#fff!important}
-#root#root#root header.s3h-hero.s3h-hero-orange .head-login{background:rgba(255,255,255,.38)!important;border-color:rgba(15,23,42,.16)!important;color:#0F172A!important}
 #root .s3h-searchbar .s3h-search{flex:1 1 auto;width:100%;min-width:0;height:48px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:24px;background:#fff;border:1px solid rgba(15,23,42,.05);box-shadow:0 2px 8px rgba(15,23,42,.10);color:#94A3B8;font:inherit;cursor:pointer}
 #root .s3h-searchbar .s3h-search-ico{flex:none;color:#64748B;order:-1}
 #root .s3h-searchbar .s3h-ph{flex:1 1 auto;min-width:0;font-size:13px;font-weight:500;color:#94A3B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
 #root .app.dark header.s3h-hero,#root .app.dark .s3h-searchbar{background:#16202E}
-#root .app.dark .s3h-searchbar.s3h-hero-orange{background:#FF5A1F!important}
+#root .app.dark .s3h-searchbar.s3h-hero-orange{background:#16202E!important}
 #root .app.dark .s3h-searchbar .s3h-search{background:#0F172A;border-color:rgba(248,250,252,.08)}
 #root .app.dark .s3h-searchbar.s3h-hero-orange .s3h-search{background:#fff}
+/* patch-481: بانر الرئيسية — أقصر (1.85:1) ومسافة متساوية فوقه وتحته والنقط في النص */
+#root .saree-hero-carousel{aspect-ratio:1.85!important;margin-top:12px!important}
+#root .saree-hero-dots{height:16px!important;margin:0!important;align-items:center!important}
 '''
 import os as _os
 _TRIM = int(_os.environ.get('S3H_TRIM', '12') or 0)
