@@ -1,0 +1,568 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { supabase } from './lib/supabase';
+import { useSareeDark } from './sareeTheme';
+import './saree-carnival.css';
+
+// 480: لعبة الولاء «كرنفال سريع» — كرت الرئيسية + شاشة العجلة + مسار النقاط + شيت الكوبون.
+// كل الأرقام والحسابات من السيرفر (saree_loyalty_*). الأرقام لاتينية زي باقي التطبيق،
+// والألوان من متغيرات اللعبة في saree-carnival.css (الوضع الغامق هو الأصل والفاتح مرايته).
+
+export type LoyaltyCoupon = {
+  code: string;
+  kind: 'amount' | 'percent';
+  value: number;
+  min_order: number;
+  expires_at: string;
+  source: 'points' | 'wheel';
+  status?: string;
+};
+
+export type LoyaltyState = {
+  ok: boolean;
+  signed_in: boolean;
+  points: number;
+  spinned_today: boolean;
+  week_used: boolean;
+  week_free_at: string | null;
+  coupon: LoyaltyCoupon | null;
+  coupons: LoyaltyCoupon[];
+};
+
+// نفس ترتيب قطاعات العجلة في saree_loyalty_spin() — أي تغيير هنا لازم يتغيّر هناك كمان.
+export const CARNIVAL_SEGMENTS = [
+  { label: '10 نقاط', tone: 'orange' },
+  { label: '30 ج.م', tone: 'gold' },
+  { label: 'خصم 10%', tone: 'orange' },
+  { label: '10 ج.م', tone: 'navy' },
+  { label: '5 نقاط', tone: 'orange' },
+  { label: '25 ج.م', tone: 'navy' },
+  { label: '20 ج.م', tone: 'orange' },
+  { label: '10 نقاط', tone: 'navy' }
+];
+
+const MILESTONES = [10, 100, 250];
+const WEEK_LETTERS = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']; // السبت .. الجمعة
+
+const money = (n: number) => String(Math.round(Number(n) || 0));
+const num = (n: number) => String(Math.max(0, Math.round(Number(n) || 0)));
+
+function daysLeft(iso: string | null | undefined) {
+  if (!iso) return 0;
+  const ms = Date.parse(iso) - Date.now();
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  return Math.ceil(ms / 86400000);
+}
+
+function weekStrip(now = new Date()) {
+  const idx = (now.getDay() + 1) % 7; // 0 = السبت
+  return WEEK_LETTERS.map((letter, i) => ({
+    letter,
+    state: i < idx ? 'done' : i === idx ? 'today' : 'next'
+  }));
+}
+
+function useLoyalty() {
+  const [state, setState] = useState<LoyaltyState | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    if (!supabase) {
+      setFailed(true);
+      return;
+    }
+    try {
+      const { data, error } = await supabase.rpc('saree_loyalty_state');
+      if (error) {
+        setFailed(true);
+        return;
+      }
+      setFailed(false);
+      setState(data as LoyaltyState);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+    const onRefresh = () => void load();
+    window.addEventListener('saree3:loyalty', onRefresh);
+    return () => window.removeEventListener('saree3:loyalty', onRefresh);
+  }, [load]);
+  return { state, failed, load };
+}
+
+const pingLoyalty = () => {
+  try {
+    window.dispatchEvent(new Event('saree3:loyalty'));
+  } catch {
+    /* المتصفح مش مدعوم */
+  }
+};
+
+function DayStrip({ compact }: { compact?: boolean }) {
+  const days = useMemo(() => weekStrip(), []);
+  return (
+    <div className={'s3c-days' + (compact ? ' s3c-days-sm' : '')} aria-hidden="true">
+      {days.map((d, i) => (
+        <span key={i} className={'s3c-day s3c-day-' + d.state}>
+          <b>{d.letter}</b>
+          <i>{d.state === 'done' ? '✓' : d.state === 'today' ? 'اليوم' : '·'}</i>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function MiniWheel() {
+  return (
+    <span className="s3c-mini-wheel" aria-hidden="true">
+      <span className="s3c-mini-hub" />
+    </span>
+  );
+}
+
+// ───────────────────────────── كرت الرئيسية ─────────────────────────────
+export function SareeCarnivalCard({ onOpen }: { onOpen: () => void }) {
+  const { state } = useLoyalty();
+  const points = state?.points ?? 0;
+  const canSpin = !!state?.signed_in && !state.spinned_today;
+  return (
+    <div
+      className="s3c-card"
+      role="button"
+      tabIndex={0}
+      aria-label="كرنفال سريع — لفة مجانية كل يوم"
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
+      <span className="s3c-rays" aria-hidden="true" />
+      <div className="s3c-card-head">
+        <MiniWheel />
+        <div className="s3c-card-titles">
+          <b>كرنفال سريع</b>
+          <small>لفة مجانية كل يوم · واجمع نقاط</small>
+        </div>
+        <span className="s3c-chip s3c-chip-points">
+          {num(points)} <em>نقطة</em>
+        </span>
+      </div>
+      <DayStrip compact />
+      <div className="s3c-card-cta">
+        <i>مجاناً</i>
+        <span>{canSpin ? 'لف العجلة دلوقتي' : 'شوف نقاطك'}</span>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────────── شيت الكوبون ─────────────────────────────
+export function SareeCouponSheet({
+  coupon,
+  onClose,
+  onOrder
+}: {
+  coupon: LoyaltyCoupon;
+  onClose: () => void;
+  onOrder: () => void;
+}) {
+  const isPercent = coupon.kind === 'percent';
+  return (
+    <div className="s3c-sheet-wrap" role="dialog" aria-modal="true" aria-label="كوبونك جاهز">
+      <div className="s3c-sheet-back" onClick={onClose} />
+      <div className="s3c-sheet">
+        <div className="s3c-sheet-top">
+          <span className="s3c-rays" aria-hidden="true" />
+          <small>مبروك يا بطل!</small>
+          <b className="s3c-sheet-value">{isPercent ? money(coupon.value) + '%' : money(coupon.value)}</b>
+          <span className="s3c-sheet-sub">{isPercent ? 'خصم على طلبك الجاي' : 'ج.م خصم على طلبك الجاي'}</span>
+          <i className="s3c-sheet-notch s3c-sheet-notch-r" aria-hidden="true" />
+          <i className="s3c-sheet-notch s3c-sheet-notch-l" aria-hidden="true" />
+        </div>
+        <div className="s3c-sheet-body">
+          <b className="s3c-sheet-title">كوبونك جاهز</b>
+          <p className="s3c-sheet-note">يتطبق تلقائياً على أول طلب من {money(coupon.min_order)} ج.م</p>
+          <div className="s3c-code">
+            <b dir="ltr">{coupon.code}</b>
+            <small>صالح {daysLeft(coupon.expires_at)} أيام من الإصدار</small>
+          </div>
+          <button type="button" className="s3c-btn s3c-btn-main" onClick={onOrder}>
+            يلا نطلب بيه
+          </button>
+          <button type="button" className="s3c-btn s3c-btn-ghost" onClick={onClose}>
+            هستخدمه بعدين
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────────── العجلة ─────────────────────────────
+function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) {
+  const dk = useSareeDark();
+  const R = 104;
+  const C = 120;
+  const slice = (i: number) => {
+    const start = (-90 - 22.5 + i * 45) * (Math.PI / 180);
+    const end = start + (45 * Math.PI) / 180;
+    const x1 = C + R * Math.cos(start);
+    const y1 = C + R * Math.sin(start);
+    const x2 = C + R * Math.cos(end);
+    const y2 = C + R * Math.sin(end);
+    return `M ${C} ${C} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  };
+  return (
+    <div className={'s3c-wheel' + (spinning ? ' is-spinning' : '')}>
+      <span className="s3c-pointer" aria-hidden="true" />
+      <svg viewBox="0 0 240 240" className="s3c-wheel-svg" role="img" aria-label="عجلة كرنفال سريع">
+        <circle cx={C} cy={C} r={R + 6} className="s3c-wheel-rim" />
+        <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: `${C}px ${C}px`, transition: 'transform 4.6s cubic-bezier(.15,.85,.2,1)' }}>
+          {CARNIVAL_SEGMENTS.map((s, i) => (
+            <path key={i} d={slice(i)} className={'s3c-seg s3c-seg-' + s.tone} />
+          ))}
+          {CARNIVAL_SEGMENTS.map((s, i) => {
+            const mid = (-90 + i * 45) * (Math.PI / 180);
+            const tx = C + R * 0.66 * Math.cos(mid);
+            const ty = C + R * 0.66 * Math.sin(mid);
+            const deg = -90 + i * 45;
+            return (
+              <text
+                key={'t' + i}
+                x={tx}
+                y={ty}
+                className={'s3c-seg-label' + (s.tone === 'gold' ? ' on-gold' : '')}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                transform={`rotate(${deg + 90} ${tx} ${ty})`}
+              >
+                {s.label}
+              </text>
+            );
+          })}
+        </g>
+        <circle cx={C} cy={C} r={40} className="s3c-wheel-hub" />
+        <image
+          href={dk ? '/brand/saree-trip-bike-dark.svg' : '/brand/saree-trip-bike.svg'}
+          x={C - 26}
+          y={C - 22}
+          width={52}
+          height={44}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      </svg>
+    </div>
+  );
+}
+
+// ───────────────────────────── مسار النقاط ─────────────────────────────
+const SLOTS = [
+  { x: 262, y: 268 },
+  { x: 150, y: 232 },
+  { x: 92, y: 158 },
+  { x: 140, y: 92 },
+  { x: 238, y: 44 }
+];
+
+function PointsPath({ points }: { points: number }) {
+  const nodes = useMemo(() => {
+    const items: { v: number; current: boolean; passed: boolean }[] = MILESTONES.map((v) => ({
+      v,
+      current: false,
+      passed: points >= v
+    }));
+    items.push({ v: points, current: true, passed: false });
+    items.sort((a, b) => (a.current ? 1 : 0) - (b.current ? 1 : 0) || a.v - b.v);
+    return items;
+  }, [points]);
+  const currentIdx = nodes.findIndex((n) => n.current);
+  const path = (from: number, to: number) => {
+    const pts: string[] = [];
+    for (let i = from; i <= to; i++) {
+      const p = SLOTS[i];
+      if (!p) break;
+      pts.push(`${i === from ? 'M' : 'L'} ${p.x} ${p.y}`);
+    }
+    return pts.join(' ');
+  };
+  return (
+    <div className="s3c-path">
+      <svg viewBox="0 0 320 300" className="s3c-path-svg" aria-hidden="true">
+        <path d={path(0, SLOTS.length - 1)} className="s3c-path-base" />
+        {currentIdx > 0 && <path d={path(0, Math.min(currentIdx, SLOTS.length - 1))} className="s3c-path-done" />}
+      </svg>
+      {nodes.map((n, i) => {
+        const slot = SLOTS[i];
+        if (!slot) return null;
+        if (n.current) {
+          return (
+            <span key="cur" className="s3c-node s3c-node-cur" style={{ right: 320 - slot.x, top: slot.y }}>
+              <b>{num(n.v)}</b>
+            </span>
+          );
+        }
+        return (
+          <span
+            key={'m' + n.v}
+            className={'s3c-node ' + (n.passed ? 's3c-node-done' : 's3c-node-next')}
+            style={{ right: 320 - slot.x, top: slot.y }}
+          >
+            {n.passed ? '✓' : num(n.v)}
+          </span>
+        );
+      })}
+      <span className="s3c-gift" style={{ right: 320 - SLOTS[SLOTS.length - 1].x, top: SLOTS[SLOTS.length - 1].y }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M3 11h18v9H3z" fill="currentColor" opacity=".9" />
+          <path d="M2 7h20v4H2z" fill="currentColor" />
+          <path d="M11 7v13M13 7v13" stroke="#fff" strokeWidth="1.6" />
+          <path d="M12 7c-2.4 0-4-1-4-2.4C8 3.3 9 2.6 10 2.6c1.6 0 2 2 2 4.4zm0 0c2.4 0 4-1 4-2.4 0-1.3-1-2-2-2-1.6 0-2 2-2 4.4z" fill="currentColor" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
+// ───────────────────────────── الشاشة ─────────────────────────────
+export function SareeCarnivalScreen({
+  onClose,
+  onOrder,
+  notify
+}: {
+  onClose: () => void;
+  onOrder: () => void;
+  notify: (s: string, k?: 'ok' | 'err') => void;
+}) {
+  const { state, failed, load } = useLoyalty();
+  const [view, setView] = useState<'wheel' | 'points'>('wheel');
+  const [rotation, setRotation] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [sheet, setSheet] = useState<LoyaltyCoupon | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rotRef = useRef(0);
+
+  const points = state?.points ?? 0;
+  const spinned = !!state?.spinned_today;
+  const weekUsed = !!state?.week_used;
+  const weekFreeIn = daysLeft(state?.week_free_at);
+  const nextThreshold = points < 100 ? 100 : 250;
+  const toNext = Math.max(0, nextThreshold - points);
+  const canRedeem = !!state?.signed_in && points >= 100 && !weekUsed;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const spin = async () => {
+    if (spinning || busy) return;
+    if (!supabase) {
+      notify('اللعبة محتاجة اتصال بالإنترنت', 'err');
+      return;
+    }
+    if (!state?.signed_in) {
+      notify('سجّل الدخول الأول عشان تلف العجلة', 'err');
+      return;
+    }
+    if (spinned) {
+      notify('لفة النهاردة خلصت — استناك بكرة', 'err');
+      return;
+    }
+    setSpinning(true);
+    try {
+      const { data, error } = await supabase.rpc('saree_loyalty_spin');
+      if (error) throw error;
+      const r = data as any;
+      if (!r || !r.ok) {
+        notify(String((r && r.message) || 'مش قادر ألف دلوقتي'), 'err');
+        setSpinning(false);
+        void load();
+        return;
+      }
+      const seg = Math.max(0, Math.min(7, Number(r.segment) || 0));
+      const base = Math.ceil(rotRef.current / 360) * 360;
+      const target = base + 360 * 5 + ((360 - seg * 45) % 360);
+      rotRef.current = target;
+      setRotation(target);
+      await new Promise((res) => setTimeout(res, 4750));
+      if (r.coupon) setSheet(r.coupon as LoyaltyCoupon);
+      else notify('مبروك! كسبت ' + num(Number(r.points) || 0) + ' نقطة');
+      pingLoyalty();
+      void load();
+    } catch {
+      notify('مش قادر ألف دلوقتي — جرّب تاني', 'err');
+    }
+    setSpinning(false);
+  };
+
+  const redeem = async () => {
+    if (!supabase || busy) return;
+    if (!canRedeem) {
+      if (weekUsed) notify('كوبونك الأسبوعي شغال — كوبون جديد بعد ' + weekFreeIn + ' أيام', 'err');
+      else notify('محتاج 100 نقطة على الأقل', 'err');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc('saree_loyalty_redeem');
+      if (error) throw error;
+      const r = data as any;
+      if (!r || !r.ok) notify(String((r && r.message) || 'مش قادر أستبدل دلوقتي'), 'err');
+      else if (r.coupon) setSheet(r.coupon as LoyaltyCoupon);
+      pingLoyalty();
+      void load();
+    } catch {
+      notify('مش قادر أستبدل دلوقتي — جرّب تاني', 'err');
+    }
+    setBusy(false);
+  };
+
+  const activeDays = state?.coupon ? daysLeft(state.coupon.expires_at) : 0;
+
+  return (
+    <div className="s3c-screen" role="dialog" aria-modal="true" aria-label="كرنفال سريع">
+      <span className="s3c-rays" aria-hidden="true" />
+      <header className="s3c-head">
+        <button type="button" className="s3c-back" aria-label="رجوع" onClick={() => (view === 'points' ? setView('wheel') : onClose())}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <div className="s3c-head-titles">
+          <b>{view === 'wheel' ? 'كرنفال سريع' : 'نقاطي'}</b>
+          <small>{view === 'wheel' ? 'لفتك اليومية على وشك تبدأ' : 'كل طلب بيقرّبك من كوبون'}</small>
+        </div>
+        {view === 'wheel' ? (
+          <span className="s3c-pill">{spinned ? 'خلصت النهاردة' : 'مجاناً'}</span>
+        ) : (
+          <span className="s3c-pill s3c-pill-flame">
+            {activeDays > 0 ? activeDays + ' أيام' : 'بدون كوبون'}
+          </span>
+        )}
+      </header>
+
+      <DayStrip />
+
+      {failed && (
+        <div className="s3c-alert">اللعبة مش متاحة دلوقتي — اتأكد من النت وجرّب تاني.</div>
+      )}
+
+      {view === 'wheel' ? (
+        <>
+          <Wheel rotation={rotation} spinning={spinning} />
+          <button type="button" className="s3c-btn s3c-btn-main s3c-btn-spin" disabled={spinning || spinned} onClick={() => void spin()}>
+            <i>{spinned ? 'بكرة' : 'مجاناً'}</i>
+            <span>{spinning ? 'بتلف…' : spinned ? 'لفة النهاردة خلصت' : 'لف العجلة دلوقتي'}</span>
+          </button>
+          <div className="s3c-stats">
+            <div className="s3c-stat">
+              <b>30 ج.م</b>
+              <small>أعلى جائزة</small>
+            </div>
+            <div className="s3c-stat">
+              <b>7 أيام</b>
+              <small>صلاحية الكوبون</small>
+            </div>
+            <div className="s3c-stat">
+              <b>100 ج.م</b>
+              <small>أقل طلب</small>
+            </div>
+          </div>
+          <button type="button" className="s3c-progress" onClick={() => setView('points')}>
+            <span className="s3c-progress-head">
+              <span className="s3c-progress-chip">
+                {num(points)} <em>نقطة</em>
+              </span>
+              <span className="s3c-progress-text">
+                <b>{points >= 100 ? 'تقدر تستبدل كوبون دلوقتي' : 'باقي ' + num(toNext) + ' نقطة للكوبون'}</b>
+                <small>كل طلب بيجمع نقاط مع اللفة</small>
+              </span>
+            </span>
+            <span className="s3c-bar">
+              <i style={{ width: Math.min(100, Math.round((points / nextThreshold) * 100)) + '%' }} />
+            </span>
+          </button>
+          <p className="s3c-foot">اللفة مجانية كل يوم · كوبون واحد في الأسبوع</p>
+        </>
+      ) : (
+        <>
+          <div className="s3c-balance">
+            <div className="s3c-balance-row">
+              <span className="s3c-balance-num">
+                <b>{num(points)}</b>
+                <small>نقطة</small>
+              </span>
+              <span className="s3c-balance-eq">
+                <small>{points >= 100 ? 'تقدر تستبدل' : 'تساوي'}</small>
+                <b>كوبون 10 ج.م</b>
+              </span>
+            </div>
+            <span className="s3c-bar s3c-bar-lg">
+              <i style={{ width: Math.min(100, Math.round((points / nextThreshold) * 100)) + '%' }} />
+            </span>
+            <div className="s3c-bar-labels">
+              <span>0</span>
+              <span>{num(points)}</span>
+              <span>{num(nextThreshold)}</span>
+            </div>
+          </div>
+          <PointsPath points={points} />
+          <button
+            type="button"
+            className={'s3c-btn s3c-btn-main s3c-btn-redeem' + (canRedeem ? '' : ' is-off')}
+            disabled={busy}
+            onClick={() => void redeem()}
+          >
+            {points >= 100
+              ? weekUsed
+                ? 'كوبونك الأسبوعي شغال — بعد ' + weekFreeIn + ' أيام'
+                : 'استبدل 100 نقطة بكوبون'
+              : 'محتاج ' + num(100 - points) + ' نقطة كمان'}
+          </button>
+          <div className="s3c-stats">
+            <div className="s3c-stat">
+              <b>1 نقطة</b>
+              <small>لكل 10 ج.م</small>
+            </div>
+            <div className="s3c-stat">
+              <b>100 نقطة</b>
+              <small>= كوبون 10 ج.م</small>
+            </div>
+            <div className="s3c-stat">
+              <b>7 أيام</b>
+              <small>صلاحية الكوبون</small>
+            </div>
+          </div>
+          {state?.coupon && (
+            <button type="button" className="s3c-mycoupon" onClick={() => setSheet(state.coupon as LoyaltyCoupon)}>
+              <b dir="ltr">{state.coupon.code}</b>
+              <small>
+                {state.coupon.kind === 'percent'
+                  ? 'خصم ' + money(state.coupon.value) + '%'
+                  : 'خصم ' + money(state.coupon.value) + ' ج.م'}{' '}
+                · باقي {daysLeft(state.coupon.expires_at)} أيام
+              </small>
+            </button>
+          )}
+        </>
+      )}
+
+      {sheet && (
+        <SareeCouponSheet
+          coupon={sheet}
+          onClose={() => setSheet(null)}
+          onOrder={() => {
+            setSheet(null);
+            onOrder();
+          }}
+        />
+      )}
+    </div>
+  );
+}

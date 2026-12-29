@@ -330,6 +330,11 @@ jobs:
         env:
           APP_BUILD_NUMBER: ${{ github.run_number }}
         run: python3 app-overlay/patch-479.py
+      - name: patch-480 (loyalty game: home card, wheel, points path, coupon)
+        run: |
+          cp -f app-overlay/SareeCarnival.tsx src/SareeCarnival.tsx
+          cp -f app-overlay/saree-carnival.css src/saree-carnival.css
+          python3 app-overlay/patch-480.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
