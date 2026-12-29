@@ -252,11 +252,11 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
 
 // ───────────────────────────── مسار النقاط ─────────────────────────────
 const SLOTS = [
-  { x: 268, y: 272 },
-  { x: 158, y: 236 },
-  { x: 96, y: 168 },
-  { x: 152, y: 100 },
-  { x: 248, y: 48 }
+  { x: 272, y: 278 },
+  { x: 164, y: 244 },
+  { x: 92, y: 180 },
+  { x: 176, y: 106 },
+  { x: 272, y: 46 }
 ];
 
 function PointsPath({ points }: { points: number }) {

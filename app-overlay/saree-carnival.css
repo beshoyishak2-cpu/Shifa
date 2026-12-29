@@ -777,7 +777,7 @@
 .s3c-node-next::after {
   content: 'الجاية';
   position: absolute;
-  bottom: -16px;
+  top: -15px;
   font-size: 9px;
   font-weight: 800;
   color: var(--s3c-sub);
@@ -798,8 +798,10 @@
   box-sizing: border-box;
 }
 .s3c-hub-logo {
-  width: 44%;
-  height: 44%;
+  width: 30%;
+  height: 30%;
+  max-width: 84px;
+  max-height: 84px;
 }
 .s3c-stats {
   padding: 0 1px;
