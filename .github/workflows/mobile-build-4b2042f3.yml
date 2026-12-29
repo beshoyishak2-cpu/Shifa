@@ -355,6 +355,8 @@ jobs:
         run: python3 app-overlay/patch-489.py
       - name: patch-490 (customer checkout payment switches from saree_app_settings)
         run: python3 app-overlay/patch-490.py
+      - name: patch-491 (home header per reference + categories card)
+        run: python3 app-overlay/patch-491.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
