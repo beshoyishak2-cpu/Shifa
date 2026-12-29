@@ -816,3 +816,30 @@
 .s3c-stats {
   padding: 0 1px;
 }
+
+/* أحجام أصغر للكرت في الرئيسية — نفس التصميم والكلام، ارتفاع أقل وصفوف أضيق */
+.s3c-card-sm { padding: 10px 11px 9px; border-radius: 20px; margin: 8px 0 11px; }
+.s3c-card-sm .s3c-mini-wheel { width: 36px; height: 36px; border-width: 2px; }
+.s3c-card-sm .s3c-mini-hub { width: 11px; height: 11px; }
+.s3c-card-sm .s3c-card-titles b { font-size: 17px; }
+.s3c-card-sm .s3c-card-titles small { font-size: 10.5px; }
+.s3c-card-sm .s3c-chip { padding: 5px 8px; font-size: 11.5px; }
+.s3c-card-sm .s3c-days { margin: 8px 0 7px; gap: 5px; }
+.s3c-card-sm .s3c-day { padding: 3px 0; border-radius: 9px; }
+.s3c-card-sm .s3c-day b { font-size: 10.5px; }
+.s3c-card-sm .s3c-day i { font-size: 8.5px; }
+.s3c-card-sm .s3c-card-cta { padding: 9px 12px; border-radius: 12px; font-size: 13.5px; }
+.s3c-card-sm .s3c-card-cta i { font-size: 9.5px; padding: 1px 6px; }
+.s3c-card-xs { padding: 8px 10px; border-radius: 18px; margin: 7px 0 10px; }
+.s3c-card-xs .s3c-card-head { gap: 8px; }
+.s3c-card-xs .s3c-mini-wheel { width: 30px; height: 30px; border-width: 2px; }
+.s3c-card-xs .s3c-mini-hub { width: 9px; height: 9px; }
+.s3c-card-xs .s3c-card-titles b { font-size: 15.5px; }
+.s3c-card-xs .s3c-card-titles small { font-size: 9.5px; }
+.s3c-card-xs .s3c-chip { padding: 4px 7px; font-size: 10.5px; border-radius: 10px; }
+.s3c-card-xs .s3c-days { margin: 7px 0 6px; gap: 4px; }
+.s3c-card-xs .s3c-day { padding: 2px 0; border-radius: 8px; max-width: 34px; }
+.s3c-card-xs .s3c-day b { font-size: 9.5px; }
+.s3c-card-xs .s3c-day i { font-size: 8px; }
+.s3c-card-xs .s3c-card-cta { padding: 8px 10px; border-radius: 11px; font-size: 12.5px; }
+.s3c-card-xs .s3c-card-cta i { font-size: 9px; padding: 1px 5px; }

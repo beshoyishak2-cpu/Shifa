@@ -352,6 +352,20 @@ export function SareeCarnivalScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // زرار الرجوع في الموبايل: يقفل الشيت الأول، وبعدين يرجع من مسار النقاط للعجلة، وبعدين يقفل اللعبة
+  useEffect(() => {
+    const onBack = (e: Event) => {
+      const det = (e as CustomEvent).detail as { handled?: boolean } | undefined;
+      if (!det) return;
+      det.handled = true;
+      if (sheet) setSheet(null);
+      else if (view === 'points') setView('wheel');
+      else onClose();
+    };
+    window.addEventListener('saree3:back', onBack as EventListener);
+    return () => window.removeEventListener('saree3:back', onBack as EventListener);
+  }, [sheet, view, onClose]);
+
   const spin = async () => {
     if (spinning || busy) return;
     if (!supabase) {
