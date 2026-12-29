@@ -252,74 +252,60 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
 }
 
 // ───────────────────────────── مسار النقاط ─────────────────────────────
-const SLOTS = [
-  { x: 272, y: 262 },
-  { x: 164, y: 228 },
-  { x: 92, y: 170 },
-  { x: 176, y: 100 },
-  { x: 272, y: 44 }
-];
-
 function PointsPath({ points }: { points: number }) {
-  const nodes = useMemo(() => {
-    const items: { v: number; current: boolean; passed: boolean }[] = MILESTONES.map((v) => ({
-      v,
-      current: false,
-      passed: points >= v
-    }));
-    items.push({ v: points, current: true, passed: false });
-    // الترتيب بالنقاط: اللي عدّاه ورا النقطة الحالية، والجاية قدامها
-    items.sort((a, b) => a.v - b.v || (a.current ? 1 : -1));
-    return items;
-  }, [points]);
-  const currentIdx = nodes.findIndex((n) => n.current);
-  // محطة واحدة بس هي «الجاية» — الباقي نقط صغيرة من غير لافتة
-  const nextIdx = nodes.findIndex((n, i) => i > currentIdx && !n.passed && !n.current);
-  const path = (from: number, to: number) => {
-    const pts: string[] = [];
-    for (let i = from; i <= to; i++) {
-      const p = SLOTS[i];
-      if (!p) break;
-      pts.push(`${i === from ? 'M' : 'L'} ${p.x} ${p.y}`);
-    }
-    return pts.join(' ');
-  };
+  // مسار واحد واضح: الرقم جنب المحطة، والنقطة الحالية علامة على نفس الخط
+  const stops = MILESTONES;
+  const posOf = (v: number) => 28 + stops.indexOf(v) * 23;
+  const curPos = 11 + (Math.min(points, stops[stops.length - 1]) / stops[stops.length - 1]) * 73;
+  const next = stops.find((v) => points < v);
+  const fill = Math.max(0, Math.min(100, ((curPos - 11) / 73) * 100));
   return (
     <div className="s3c-path">
-      <svg viewBox="0 0 320 300" className="s3c-path-svg" aria-hidden="true">
-        <path d={path(0, SLOTS.length - 1)} className="s3c-path-base" />
-        {currentIdx > 0 && <path d={path(0, Math.min(currentIdx, SLOTS.length - 1))} className="s3c-path-done" />}
-      </svg>
-      {nodes.map((n, i) => {
-        const slot = SLOTS[i];
-        if (!slot) return null;
-        if (n.current) {
-          return (
-            <span key="cur" className="s3c-node s3c-node-cur" style={{ right: 320 - slot.x, top: slot.y }}>
-              <b>{num(n.v)}</b>
-            </span>
-          );
-        }
-        const cls = n.passed ? 's3c-node-done' : i === nextIdx ? 's3c-node-next' : 's3c-node-far';
-        return (
-          <span key={'m' + n.v} className={'s3c-node ' + cls} style={{ right: 320 - slot.x, top: slot.y }}>
-            {n.passed ? '✓' : num(n.v)}
-          </span>
-        );
-      })}
-      <span className="s3c-gift" style={{ right: 320 - SLOTS[SLOTS.length - 1].x, top: SLOTS[SLOTS.length - 1].y }} aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <path d="M3 11h18v9H3z" fill="currentColor" opacity=".9" />
-          <path d="M2 7h20v4H2z" fill="currentColor" />
-          <path d="M11 7v13M13 7v13" stroke="#fff" strokeWidth="1.6" />
-          <path d="M12 7c-2.4 0-4-1-4-2.4C8 3.3 9 2.6 10 2.6c1.6 0 2 2 2 4.4zm0 0c2.4 0 4-1 4-2.4 0-1.3-1-2-2-2-1.6 0-2 2-2 4.4z" fill="currentColor" />
-        </svg>
+      <span className="s3c-rail" aria-hidden="true">
+        <i style={{ width: fill + '%' }} />
+      </span>
+      <span className="s3c-you" style={{ right: curPos + '%' }}>
+        <small>أنت هنا</small>
+        <b>{num(points)}</b>
+        <i aria-hidden="true" />
+      </span>
+      {stops.map((v) => (
+        <span
+          key={v}
+          className={'s3c-stop' + (points >= v ? ' is-done' : '') + (v === next ? ' is-next' : '')}
+          style={{ right: posOf(v) + '%' }}
+        >
+          <i aria-hidden="true" />
+          <small>{num(v)} نقطة</small>
+          {v === next && <em>الجاية</em>}
+        </span>
+      ))}
+      <span className="s3c-gift-end" style={{ right: '88%' }}>
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24">
+            <path d="M3 11h18v9H3z" fill="currentColor" opacity=".9" />
+            <path d="M2 7h20v4H2z" fill="currentColor" />
+            <path d="M11 7v13M13 7v13" stroke="#fff" strokeWidth="1.6" />
+            <path d="M12 7c-2.4 0-4-1-4-2.4C8 3.3 9 2.6 10 2.6c1.6 0 2 2 2 4.4zm0 0c2.4 0 4-1 4-2.4 0-1.3-1-2-2-2-1.6 0-2 2-2 4.4z" fill="currentColor" />
+          </svg>
+        </span>
+        <small>هدية</small>
       </span>
     </div>
   );
 }
 
 // ───────────────────────────── الشاشة ─────────────────────────────
+function Confetti() {
+  return (
+    <div className="s3c-confetti" aria-hidden="true">
+      {Array.from({ length: 18 }).map((_, i) => (
+        <i key={i} />
+      ))}
+    </div>
+  );
+}
+
 export function SareeCarnivalScreen({
   onClose,
   onOrder,
@@ -442,6 +428,7 @@ export function SareeCarnivalScreen({
   return createPortal(
     <div className={'s3c-screen ' + (dark ? 's3c-dark' : 's3c-light')} role="dialog" aria-modal="true" aria-label="كرنفال سريع">
       <span className="s3c-rays" aria-hidden="true" />
+      <Confetti />
       <div className="s3c-head" role="banner">
         <button type="button" className="s3c-back" aria-label="رجوع" onClick={() => (view === 'points' ? setView('wheel') : onClose())}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
