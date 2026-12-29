@@ -674,9 +674,9 @@
   border-radius: 14px;
   display: grid;
   place-items: center;
-  background: linear-gradient(180deg, #ffd98f, var(--s3c-gold));
-  color: #4a3200;
-  box-shadow: 0 8px 18px rgba(255, 195, 75, 0.35);
+  background: linear-gradient(180deg, #ff8a3d, var(--s3c-orange));
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(255, 90, 31, 0.35);
 }
 .s3c-gift-end > small {
   position: absolute;
