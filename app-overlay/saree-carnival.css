@@ -14,6 +14,7 @@
   --s3c-navy: #14233c;
   --s3c-on-orange: #fff;
   --s3c-ray: rgba(0, 0, 0, 0.30);
+  --s3c-screen-ray: rgba(255, 122, 46, 0.13);
   --s3c-track: rgba(255, 255, 255, 0.14);
   --s3c-sheet-body: #fff;
   --s3c-sheet-ink: #17233b;
@@ -46,6 +47,35 @@
   background: repeating-conic-gradient(from 0deg at 50% 62%, var(--s3c-ray) 0deg 7deg, transparent 7deg 14deg);
   opacity: 0.75;
   pointer-events: none;
+}
+/* شعاعات الشاشة الكاملة: برتقالي دافي زي الموك-أب، مش أسود */
+.s3c-screen > .s3c-rays {
+  background: repeating-conic-gradient(from 0deg at 50% 58%, var(--s3c-screen-ray) 0deg 7deg, transparent 7deg 14deg);
+  opacity: 1;
+}
+
+/* جسم الشاشة: كل المحتوى جوه حاوية مرنة قد الشاشة، مفيش سكرول */
+.s3c-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+.s3c-body[data-view='wheel'] {
+  justify-content: center;
+}
+.s3c-body[data-view='points'] {
+  justify-content: center;
+  gap: 14px;
+}
+.s3c-body[data-view='points'] .s3c-path {
+  flex: 0 1 auto;
+  height: 212px;
+  min-height: 150px;
+  max-height: none;
+  margin: 0;
 }
 
 /* ── كرت الرئيسية ── */
@@ -123,6 +153,7 @@
 }
 .s3c-days {
   position: relative;
+  flex: 0 0 auto;
   display: flex;
   gap: 6px;
   justify-content: center;
@@ -196,22 +227,24 @@
   position: fixed;
   inset: 0;
   z-index: 3000;
-  overflow-y: auto;
-  overflow-x: hidden;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
-  padding: 0 14px calc(24px + env(safe-area-inset-bottom, 0px));
-  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: none;
   background: radial-gradient(120% 70% at 50% 20%, rgba(27, 45, 75, 0.85) 0%, transparent 58%), linear-gradient(170deg, var(--s3c-bg) 0%, var(--s3c-bg2) 120%);
   color: var(--s3c-ink);
 }
 .s3c-head {
   position: relative;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 -14px 12px;
+  margin: 0 -14px 8px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px;
   background: linear-gradient(180deg, rgba(12, 23, 41, 0.94), rgba(12, 23, 41, 0.62));
   border-bottom: 1px solid var(--s3c-card-line);
@@ -279,11 +312,11 @@
 .s3c-wheel {
   position: relative;
   align-self: center;
-  margin-top: auto;
-  max-height: 31vh;
-  width: min(86vw, 340px);
-  margin: 4px auto 8px;
-  aspect-ratio: 1;
+  flex: 1 1 auto;
+  min-height: 140px;
+  max-height: 348px;
+  width: min(88vw, 344px);
+  margin: 2px auto 6px;
   display: grid;
   place-items: center;
 }
@@ -383,10 +416,12 @@
   cursor: default;
 }
 .s3c-btn-spin {
-  margin: 10px 0 10px;
+  flex: 0 0 auto;
+  margin: 4px 0 8px;
 }
 .s3c-btn-redeem {
-  margin: 12px 0;
+  flex: 0 0 auto;
+  margin: 0;
 }
 .s3c-btn-redeem.is-off {
   background: rgba(9, 19, 34, 0.6);
@@ -407,9 +442,10 @@
 
 /* الإحصائيات */
 .s3c-stats {
+  flex: 0 0 auto;
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   width: 100%;
   min-width: 0;
 }
@@ -418,24 +454,25 @@
   min-width: 0;
   overflow: hidden;
   border-radius: 14px;
-  padding: 10px 6px;
+  padding: 13px 6px;
   text-align: center;
   background: var(--s3c-card);
   border: 1px solid var(--s3c-card-line);
 }
 .s3c-stat b {
   display: block;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--s3c-orange);
 }
 .s3c-stat small {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--s3c-sub);
 }
 
 /* شريط التقدم */
 .s3c-progress {
+  flex: 0 0 auto;
   width: 100%;
   padding-bottom: 14px;
   display: block;
@@ -497,11 +534,12 @@
   transition: width 0.5s ease;
 }
 .s3c-bar-lg {
-  height: 10px;
-  margin-top: 10px;
+  height: 12px;
+  margin-top: 12px;
 }
 .s3c-foot {
-  margin: 8px 0 2px;
+  flex: 0 0 auto;
+  margin: 4px 0 0;
   text-align: center;
   font-size: 11px;
   color: var(--s3c-sub);
@@ -509,8 +547,9 @@
 
 /* رصيد النقاط */
 .s3c-balance {
+  flex: 0 0 auto;
   border-radius: 18px;
-  padding: 14px;
+  padding: 16px 18px;
   background: var(--s3c-card);
   border: 1px solid var(--s3c-card-line);
   margin-bottom: 6px;
@@ -527,7 +566,7 @@
   gap: 5px;
 }
 .s3c-balance-num b {
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 900;
   letter-spacing: -1px;
 }
@@ -560,15 +599,16 @@
 /* مسار المحطات */
 .s3c-path {
   position: relative;
-  flex: 0 0 auto;
-  height: 176px;
-  margin: 10px 0 6px;
+  flex: 1 1 auto;
+  min-height: 176px;
+  max-height: 300px;
+  margin: 8px 0 6px;
 }
 .s3c-rail {
   position: absolute;
   left: 8%;
   right: 8%;
-  top: 96px;
+  top: calc(47% - 4px);
   height: 8px;
   border-radius: 8px;
   background: var(--s3c-track);
@@ -586,7 +626,7 @@
 .s3c-you,
 .s3c-gift-end {
   position: absolute;
-  top: 96px;
+  top: 47%;
   width: 0;
   height: 0;
 }

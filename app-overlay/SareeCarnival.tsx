@@ -316,6 +316,7 @@ export function SareeCarnivalScreen({
   notify: (s: string, k?: 'ok' | 'err') => void;
 }) {
   const { state, failed, load } = useLoyalty();
+  // اللعبة بألوان الموك-أب في الوضعين: مفيش نسخة بيضا تانية
   const dark = useSareeDark();
   const [view, setView] = useState<'wheel' | 'points'>('wheel');
   const [rotation, setRotation] = useState(0);
@@ -426,7 +427,7 @@ export function SareeCarnivalScreen({
   const activeDays = state?.coupon ? daysLeft(state.coupon.expires_at) : 0;
 
   return createPortal(
-    <div className={'s3c-screen ' + (dark ? 's3c-dark' : 's3c-light')} role="dialog" aria-modal="true" aria-label="كرنفال سريع">
+    <div className={'s3c-screen s3c-dark'} data-app-theme={dark ? 'dark' : 'light'} role="dialog" aria-modal="true" aria-label="كرنفال سريع">
       <span className="s3c-rays" aria-hidden="true" />
       <Confetti />
       <div className="s3c-head" role="banner">
@@ -454,6 +455,7 @@ export function SareeCarnivalScreen({
         <div className="s3c-alert">اللعبة مش متاحة دلوقتي — اتأكد من النت وجرّب تاني.</div>
       )}
 
+      <div className="s3c-body" data-view={view}>
       {view === 'wheel' ? (
         <>
           <Wheel rotation={rotation} spinning={spinning} />
@@ -553,6 +555,7 @@ export function SareeCarnivalScreen({
           )}
         </>
       )}
+      </div>
 
       {sheet && (
         <SareeCouponSheet
