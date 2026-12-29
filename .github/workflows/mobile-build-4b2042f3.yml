@@ -325,6 +325,11 @@ jobs:
 
       - name: patch-478 (merchant fourth tab and navy dark bars)
         run: python3 app-overlay/patch-478.py
+
+      - name: patch-479 (version comes from the build number)
+        env:
+          APP_BUILD_NUMBER: ${{ github.run_number }}
+        run: python3 app-overlay/patch-479.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
