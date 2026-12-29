@@ -335,6 +335,8 @@ jobs:
           cp -f app-overlay/SareeCarnival.tsx src/SareeCarnival.tsx
           cp -f app-overlay/saree-carnival.css src/saree-carnival.css
           python3 app-overlay/patch-480.py
+      - name: patch-481 (home header block - location and search)
+        run: python3 app-overlay/patch-481.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
