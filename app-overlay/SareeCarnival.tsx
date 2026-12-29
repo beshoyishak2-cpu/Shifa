@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from './lib/supabase';
 import { useSareeDark } from './sareeTheme';
 import './saree-carnival.css';
@@ -252,11 +253,11 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
 
 // ───────────────────────────── مسار النقاط ─────────────────────────────
 const SLOTS = [
-  { x: 272, y: 278 },
-  { x: 164, y: 244 },
-  { x: 92, y: 180 },
-  { x: 176, y: 106 },
-  { x: 272, y: 46 }
+  { x: 272, y: 262 },
+  { x: 164, y: 228 },
+  { x: 92, y: 170 },
+  { x: 176, y: 100 },
+  { x: 272, y: 44 }
 ];
 
 function PointsPath({ points }: { points: number }) {
@@ -267,10 +268,13 @@ function PointsPath({ points }: { points: number }) {
       passed: points >= v
     }));
     items.push({ v: points, current: true, passed: false });
-    items.sort((a, b) => (a.current ? 1 : 0) - (b.current ? 1 : 0) || a.v - b.v);
+    // الترتيب بالنقاط: اللي عدّاه ورا النقطة الحالية، والجاية قدامها
+    items.sort((a, b) => a.v - b.v || (a.current ? 1 : -1));
     return items;
   }, [points]);
   const currentIdx = nodes.findIndex((n) => n.current);
+  // محطة واحدة بس هي «الجاية» — الباقي نقط صغيرة من غير لافتة
+  const nextIdx = nodes.findIndex((n, i) => i > currentIdx && !n.passed && !n.current);
   const path = (from: number, to: number) => {
     const pts: string[] = [];
     for (let i = from; i <= to; i++) {
@@ -296,12 +300,9 @@ function PointsPath({ points }: { points: number }) {
             </span>
           );
         }
+        const cls = n.passed ? 's3c-node-done' : i === nextIdx ? 's3c-node-next' : 's3c-node-far';
         return (
-          <span
-            key={'m' + n.v}
-            className={'s3c-node ' + (n.passed ? 's3c-node-done' : 's3c-node-next')}
-            style={{ right: 320 - slot.x, top: slot.y }}
-          >
+          <span key={'m' + n.v} className={'s3c-node ' + cls} style={{ right: 320 - slot.x, top: slot.y }}>
             {n.passed ? '✓' : num(n.v)}
           </span>
         );
@@ -329,6 +330,7 @@ export function SareeCarnivalScreen({
   notify: (s: string, k?: 'ok' | 'err') => void;
 }) {
   const { state, failed, load } = useLoyalty();
+  const dark = useSareeDark();
   const [view, setView] = useState<'wheel' | 'points'>('wheel');
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -351,6 +353,12 @@ export function SareeCarnivalScreen({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  // اللعبة شاشة كاملة: بنخفي شريط التنقل السفلي بتاع التطبيق ونقفل سكرول الصفحة تحتها
+  useEffect(() => {
+    document.body.classList.add('s3c-open');
+    return () => document.body.classList.remove('s3c-open');
+  }, []);
 
   // زرار الرجوع في الموبايل: يقفل الشيت الأول، وبعدين يرجع من مسار النقاط للعجلة، وبعدين يقفل اللعبة
   useEffect(() => {
@@ -431,10 +439,10 @@ export function SareeCarnivalScreen({
 
   const activeDays = state?.coupon ? daysLeft(state.coupon.expires_at) : 0;
 
-  return (
-    <div className="s3c-screen" role="dialog" aria-modal="true" aria-label="كرنفال سريع">
+  return createPortal(
+    <div className={'s3c-screen ' + (dark ? 's3c-dark' : 's3c-light')} role="dialog" aria-modal="true" aria-label="كرنفال سريع">
       <span className="s3c-rays" aria-hidden="true" />
-      <header className="s3c-head">
+      <div className="s3c-head" role="banner">
         <button type="button" className="s3c-back" aria-label="رجوع" onClick={() => (view === 'points' ? setView('wheel') : onClose())}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -451,7 +459,7 @@ export function SareeCarnivalScreen({
             {activeDays > 0 ? activeDays + ' أيام' : 'بدون كوبون'}
           </span>
         )}
-      </header>
+      </div>
 
       <DayStrip />
 
@@ -569,6 +577,7 @@ export function SareeCarnivalScreen({
           }}
         />
       )}
-    </div>
+    </div>,
+    document.body
   );
 }
