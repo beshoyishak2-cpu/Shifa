@@ -149,9 +149,10 @@ export default function SareeAccount(props: SareeAccountProps) {
             <h1>{displayName}</h1>
             {signedIn && when
               ? <p className="s3a-since"><CalendarDays size={12} /> عضو من <b>{when}</b></p>
-              : <p className="s3a-since">{signedIn ? (city || 'سريع') : 'لسه مسجلش الدخول · ' + (city || 'سريع')}</p>}
+              : signedIn
+                ? <p className="s3a-since">{city || 'سريع'}</p>
+                : <p className="s3a-since s3a-since-guest">لسه مسجلش الدخول · {city || 'سريع'}</p>}
           </div>
-          {!signedIn && <button type="button" className="s3a-login" onClick={props.onLogin}>تسجيل الدخول</button>}
           <div className="s3a-head-actions">
             <button type="button" className="s3a-hbtn" aria-label="الإشعارات" onClick={props.onNotifs}>
               <Bell size={20} />
@@ -160,6 +161,7 @@ export default function SareeAccount(props: SareeAccountProps) {
             <button type="button" className="s3a-hbtn" aria-label="فتح القائمة" onClick={props.onMenu}><Menu size={22} /></button>
           </div>
         </div>
+        {!signedIn && <button type="button" className="s3a-login-full" onClick={props.onLogin}>تسجيل الدخول</button>}
       </div>
 
       <div className={'s3a-cards' + (walletOn && signedIn ? '' : ' s3a-cards-2')}>

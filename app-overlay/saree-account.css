@@ -37,6 +37,15 @@
   position:relative;z-index:1;flex:none;background:#fff;color:#FF5A1F;border-radius:999px;
   padding:8px 12px;font-size:11px;font-weight:900;box-shadow:0 6px 16px rgba(15,23,42,.18);
 }
+/* 516: هيدر «زائر» — زرار الدخول بقى سطر لوحده تحت الاسم، والاسم والسطر اللي تحته
+   بقوا في سطر واحد من غير ما يتكسروا. */
+.s3a-since-guest{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s3a-login-full{
+  position:relative;z-index:1;margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;
+  background:#fff;color:#FF5A1F;border:0;border-radius:14px;padding:11px 14px;font-size:13px;font-weight:900;
+  box-shadow:0 8px 18px rgba(15,23,42,.16);
+}
+.app.dark .s3a-login-full{background:#FF5A1F;color:#fff;box-shadow:0 10px 22px rgba(0,0,0,.35)}
 
 /* الكروت */
 .s3a-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0 14px;margin-top:-18px;position:relative;z-index:2}
