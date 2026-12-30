@@ -162,7 +162,7 @@ export function SareeCouponCard({ merchantId, subtotal, coupon, onCoupon, storeC
       {canType && (
         <div className="s3cp-row">
           <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="اكتب الكود" dir="ltr" aria-label="كود الخصم" />
-          <button type="button" className="s3cp-btn" onClick={() => void apply()} disabled={busy || !code.trim()}>{busy ? '...' : 'تطبيق'}</button>
+          <button type="button" className="s3cp-btn" onClick={() => { if (!code.trim()) { setMsg('اكتب الكود الأول'); return; } void apply(); }} disabled={busy}>{busy ? '...' : 'تطبيق'}</button>
         </div>
       )}
       {msg && <div className="s3cp-err">{msg}</div>}

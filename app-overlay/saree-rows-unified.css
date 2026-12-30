@@ -156,5 +156,15 @@
 .app .s3cp-applied{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:11.5px;font-weight:800;color:var(--s3r-ink);background:var(--s3r-soft);border:1px solid var(--s3r-line);border-radius:12px;padding:9px 11px}
 .app .s3cp-applied span{flex:1;min-width:0}
 .app .s3cp-applied button{border:0;background:transparent;color:var(--s3r-muted);font:inherit;font-size:11px;font-weight:800;text-decoration:underline}
+.app .s3cp-btn:disabled{opacity:.85}
 .app .s3cp-err{font-size:11px;font-weight:700;color:#d4483b;margin-top:8px}
+.app.dark .s3cp-err{color:#FF8A7A}
 .app .s3cp-hint{font-size:10.5px;font-weight:700;color:var(--s3r-muted);margin-top:8px;line-height:1.6}
+
+/* 521: زرار الدخول/الخروج بالعرض في «القائمة» (الكيرف ملغي مؤقتًا) */
+/* 521b: الكيرف اتلغى — الهيدر رجع مستقيم زي ٥٢١ لحد ما بشوي يبعت شكل التقويس البسيط */
+.overlay .saree-drawer .drawer-tools{padding-bottom:14px !important}
+.saree-drawer .drawer-account{flex-direction:column !important;align-items:stretch !important;gap:10px !important}
+.saree-drawer .drawer-account>button.login-btn{width:100% !important;display:flex !important;align-items:center !important;justify-content:center !important;min-height:48px !important;border-radius:14px !important;font-size:14px !important;font-weight:900 !important;padding:0 16px !important;border:0 !important}
+.saree-drawer .saree-logout-row{width:calc(100% - 40px) !important;margin:8px 20px 16px !important;min-height:48px !important;border-radius:14px !important;display:flex !important;align-items:center !important;justify-content:center !important;gap:8px !important;font-size:14px !important;font-weight:900 !important;background:rgba(255,90,31,.10) !important;color:#FF5A1F !important;border:1px solid rgba(255,90,31,.28) !important}
+.app.dark .saree-drawer .saree-logout-row,.dark .saree-drawer .saree-logout-row{background:rgba(255,90,31,.14) !important;color:#FF8A5B !important;border-color:rgba(255,90,31,.34) !important}
