@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
-  CalendarDays, ChevronLeft, ClipboardList, Gift, Heart, MapPin,
-  MessageCircle, Moon, Star, Tag, UserRound, Wallet
+  Bell, CalendarDays, ChevronLeft, ClipboardList, Gift, Heart, MapPin,
+  Menu, MessageCircle, Moon, Star, Tag, UserRound, Wallet
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './saree-account.css';
@@ -30,6 +30,9 @@ export type SareeAccountProps = {
   onProfile: () => void;
   onSupport: () => void;
   onLogin: () => void;
+  onMenu: () => void;
+  onNotifs: () => void;
+  unread: number;
   favoritesCount: number;
   ordersCount: number;
   addressName: string;
@@ -149,6 +152,13 @@ export default function SareeAccount(props: SareeAccountProps) {
               : <p className="s3a-since">{signedIn ? (city || 'سريع') : 'لسه مسجلش الدخول · ' + (city || 'سريع')}</p>}
           </div>
           {!signedIn && <button type="button" className="s3a-login" onClick={props.onLogin}>تسجيل الدخول</button>}
+          <div className="s3a-head-actions">
+            <button type="button" className="s3a-hbtn" aria-label="الإشعارات" onClick={props.onNotifs}>
+              <Bell size={20} />
+              {props.unread > 0 && <i className="s3a-hdot">{props.unread > 9 ? '9+' : props.unread}</i>}
+            </button>
+            <button type="button" className="s3a-hbtn" aria-label="فتح القائمة" onClick={props.onMenu}><Menu size={22} /></button>
+          </div>
         </div>
       </div>
 

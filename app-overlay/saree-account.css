@@ -14,7 +14,7 @@
 
 /* الهيدر */
 .s3a-head{
-  position:relative;padding:14px 16px 26px;
+  position:relative;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 26px;
   background:#FF5A1F;
   color:#fff;border-bottom-left-radius:26px;border-bottom-right-radius:26px;overflow:hidden;
 }
@@ -138,3 +138,10 @@ body:has(.s3a-overlay) .mobile-bottom-nav{display:none!important}
 .s3a-sheet-cancel{flex:1;background:var(--s3a-chip);color:var(--s3a-ink);border-radius:10px;padding:11px;font-size:12px;font-weight:800}
 .s3a-sheet-ok{flex:1.4;background:#E23D3D;color:#fff;border-radius:10px;padding:11px;font-size:12px;font-weight:900}
 .s3a-sheet-ok.orange{background:#FF5A1F}
+
+/* 513: الهيدر بيبقى أول حاجة في الشاشة — أيقونات ☰ والجرس بقت جواه بيضا */
+.s3a-head-actions{display:flex;align-items:center;gap:2px;flex:none;position:relative;z-index:1}
+.s3a-hbtn{position:relative;width:40px;height:40px;display:grid;place-items:center;background:transparent;color:#fff;border-radius:12px}
+.s3a-hbtn:active{background:rgba(255,255,255,.16)}
+.s3a-hdot{position:absolute;top:5px;left:7px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:#fff;color:#FF5A1F;font-size:9px;font-weight:900;font-style:normal;display:grid;place-items:center;line-height:1}
+.app.dark .s3a-hdot{background:#FF5A1F;color:#fff}

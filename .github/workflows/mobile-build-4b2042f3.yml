@@ -373,6 +373,11 @@ jobs:
           cp -f app-overlay/sareeNotifPref.ts src/sareeNotifPref.ts
           cp -f app-overlay/saree-account.css src/saree-account.css
           python3 app-overlay/patch-511.py
+      - name: patch-513 (account header at the top, carnival opens from any tab)
+        run: |
+          cp -f app-overlay/SareeAccount.tsx src/SareeAccount.tsx
+          cp -f app-overlay/saree-account.css src/saree-account.css
+          python3 app-overlay/patch-513.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
