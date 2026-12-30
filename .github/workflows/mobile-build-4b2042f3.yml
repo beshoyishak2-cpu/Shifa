@@ -403,6 +403,8 @@ jobs:
         run: python3 app-overlay/patch-528.py
       - name: patch-529 (referral screen shows the right message instead of the script notice)
         run: python3 app-overlay/patch-529.py
+      - name: patch-530 (full-page menu with taller header and login inside, option-1 confirm buttons)
+        run: python3 app-overlay/patch-530.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
