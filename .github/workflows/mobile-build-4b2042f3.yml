@@ -393,6 +393,10 @@ jobs:
           python3 app-overlay/patch-520.py
       - name: patch-524 (admin home sections 3-state control + hidden off home)
         run: python3 app-overlay/patch-524.py
+      - name: patch-525 (admin lists empty states + names instead of ids)
+        run: python3 app-overlay/patch-525.py
+      - name: patch-526 (admin visual system - cards, chips, buttons, search, titles)
+        run: python3 app-overlay/patch-526.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
