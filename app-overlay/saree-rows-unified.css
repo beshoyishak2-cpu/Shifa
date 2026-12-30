@@ -110,5 +110,5 @@
 
 /* 518b: نص زرار «دخول برقم الهاتف» جوه هيدر «القائمة» — لازم يتغلب على قاعدة #root#root#root البيضاء */
 #root#root#root .saree-drawer .drawer-account .login-btn{background:#fff !important;color:#FF5A1F !important}
-.app.dark #root#root#root .saree-drawer .drawer-account .login-btn{background:#FF5A1F !important;color:#fff !important}
+#root#root#root .dark .saree-drawer .drawer-account .login-btn,#root#root#root .app.dark .saree-drawer .drawer-account .login-btn{background:#FF5A1F !important;color:#fff !important}
 #root#root#root .saree-drawer .drawer-account .outline{background:rgba(255,255,255,.18) !important;color:#fff !important}
