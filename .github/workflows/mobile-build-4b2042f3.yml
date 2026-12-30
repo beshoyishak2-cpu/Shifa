@@ -631,3 +631,28 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Sync latest build number to app config
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          SB_URL: https://qfweejmqooojsedsypen.supabase.co
+          SB_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BUILD_NO: ${{ github.run_number }}
+        run: |
+          # 529: رقم آخر إصدار في التطبيق لازم يتبع البناء المنشور تلقائيًا
+          if [ -z "$SB_SERVICE_KEY" ]; then
+            echo "SUPABASE_SERVICE_ROLE_KEY is not set - skipping latest_android_build sync"
+            exit 0
+          fi
+          CODE=$(curl -s -o /tmp/cfg.json -w '%{http_code}' -X PATCH \
+            "$SB_URL/rest/v1/saree_app_config?key=eq.latest_android_build" \
+            -H "apikey: $SB_SERVICE_KEY" \
+            -H "Authorization: Bearer $SB_SERVICE_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=representation" \
+            --data "{\"value\": $BUILD_NO, \"updated_at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}")
+          echo "config update http $CODE"
+          cat /tmp/cfg.json || true
+          if [ "$CODE" != "200" ] && [ "$CODE" != "204" ]; then
+            echo "::warning::could not update saree_app_config.latest_android_build (http $CODE)"
+          fi
+
