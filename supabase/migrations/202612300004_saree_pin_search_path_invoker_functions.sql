@@ -10,6 +10,11 @@
 -- Safe to re-run: functions that already carry any proconfig are skipped, so a second run
 -- is a no-op. Fails loudly (transaction rolls back) if an ALTER is rejected.
 --
+-- Extension-owned functions are excluded. public also holds ~31 pg_trgm functions that belong
+-- to the extension and are owned by supabase_admin; altering them fails with
+-- "must be owner of function set_limit". The pg_depend check (deptype = 'e') skips them.
+-- That leaves the 7 functions of ours that are actually missing a search_path.
+--
 -- `extensions` is in the path on purpose. Supabase installs extension routines there, and
 -- an invoker-rights function that calls one unqualified (uuid_generate_v4, crypt, digest,
 -- trigram operators) would break at runtime if the path were `public, pg_temp` only.
@@ -28,6 +33,7 @@ begin
       and p.prokind = 'f'
       and not p.prosecdef
       and p.proconfig is null
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
     order by 1
   loop
     execute format('alter function %s set search_path = public, extensions, pg_temp', r.sig);
@@ -42,4 +48,5 @@ $$;
 -- select ns.nspname, p.proname, pg_get_function_identity_arguments(p.oid)
 -- from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
 -- where ns.nspname = 'public' and not p.prosecdef and p.proconfig is null
+--   and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 -- order by 2;
