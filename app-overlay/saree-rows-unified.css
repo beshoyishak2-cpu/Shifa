@@ -1,0 +1,76 @@
+/* 516: توحيد شكل القوايم على كل التطبيق (عميل، تاجر، مندوب، إدارة) —
+   نفس الستايل المعتمد في شاشة «حسابي»: مربع أيقونة رمادي 32px، أيقونة 17px،
+   نفس ارتفاع السطر والحشو والخط، ونفس ألوان الوضع الليلي.
+   الشكل بس: مفيش أي تغيير في المنطق، ولا زر بيتشال. */
+.app{
+  --s3r-card:#fff;--s3r-line:#E7EDF3;--s3r-ink:#0F172A;--s3r-muted:#5B6B7C;--s3r-chip:#F1F5FA;
+  --s3r-soft:#F8FAFC;--s3r-shadow:0 6px 18px rgba(15,23,42,.06);
+}
+.app.dark{
+  --s3r-card:#131B2E;--s3r-line:rgba(169,188,214,.16);--s3r-ink:#F8FAFC;--s3r-muted:#A9BCD6;
+  --s3r-chip:rgba(255,255,255,.06);--s3r-soft:#0F172A;--s3r-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+
+/* 1) صفوف القوايم بأيقونة: حسابي، الإعدادات، حساب الكابتن، أي شاشة تانية */
+.app .saree-menu-row{
+  display:flex;align-items:center;gap:11px;padding:11px 13px;border-top:1px solid var(--s3r-line);
+  background:transparent;color:var(--s3r-ink);text-align:right;width:100%;font:inherit;
+}
+.app .saree-menu-row:first-child{border-top:0}
+.app .saree-menu-row+.saree-menu-row{border-top:1px solid var(--s3r-line)}
+.app .saree-menu-ico{
+  width:32px;height:32px;border-radius:10px;background:var(--s3r-chip);color:var(--s3r-ink);
+  display:grid;place-items:center;flex:none;
+}
+.app .saree-menu-ico svg{width:17px;height:17px;color:inherit}
+.app .saree-menu-row b{flex:1;min-width:0;font-size:12.5px;font-weight:800;color:var(--s3r-ink)}
+.app .saree-menu-row small{font-size:11px;font-weight:700;color:var(--s3r-muted)}
+.app .saree-menu-chev{color:var(--s3r-muted);opacity:.75;flex:none}
+.app.dark .saree-menu-row svg{color:var(--s3r-ink)}
+/* صف الخروج بيفضل بلونه التحذيري */
+.app .saree-menu-ico.out{background:#FDECEA;color:#B4231F}
+.app.dark .saree-menu-ico.out{background:#3A1A1F;color:#FF8A80}
+
+/* 2) كروت القوايم: نفس السطح والحواف والظل */
+.app .saree-profile-card{
+  border-radius:16px;border:1px solid var(--s3r-line);box-shadow:var(--s3r-shadow);
+  background:var(--s3r-card);overflow:hidden;display:flex;flex-direction:column;
+}
+
+/* 3) صفوف المفاتيح والتفضيلات (الإعدادات، إشعارات، صيدلية…) */
+.app .saree-switch-row{
+  background:var(--s3r-soft);border:1px solid var(--s3r-line);border-radius:14px;
+  padding:11px 13px;font-size:12.5px;font-weight:800;color:var(--s3r-ink);
+}
+.app .saree-rx-switch-row{padding:11px 13px;border-radius:14px;border:1px solid var(--s3r-line);background:var(--s3r-card)}
+.app .saree-rx-switch-row b{font-size:12.5px;font-weight:800;color:var(--s3r-ink)}
+.app .saree-rx-switch-note{font-size:11px;font-weight:700;color:var(--s3r-muted)}
+
+/* 4) صفوف المحتوى: نفس الحشو والخط والفواصل (الصور والأزرار زي ما هي) */
+.app .s3mm-row,.app .saree-merchant-menu-row,.app .saree-upload-row,
+.app .saree-inv-row,.app .s3-money-row{
+  padding:11px 13px;border-bottom:1px solid var(--s3r-line);color:var(--s3r-ink);
+}
+.app .s3mm-row:last-child,.app .saree-merchant-menu-row:last-child,
+.app .saree-upload-row:last-child,.app .s3-money-row:last-child{border-bottom:0}
+.app .s3mm-row b,.app .saree-merchant-menu-row b,.app .saree-upload-row>b,
+.app .saree-inv-row b{font-size:12.5px;font-weight:800;color:var(--s3r-ink)}
+.app .s3mm-row small,.app .saree-merchant-menu-row small,.app .saree-upload-row small,
+.app .saree-inv-row small{font-size:11px;font-weight:700;color:var(--s3r-muted)}
+
+/* 5) مربعات الأيقونات في باقي القوايم بقت رمادية زي «حسابي» (الصور والإيموجي زي ما هي) */
+.app .s3-doc-ic,.app .saree-rider-week-ic,.app .saree-notif-ico{
+  background:var(--s3r-chip);color:var(--s3r-ink);border-radius:10px;
+}
+.app .s3-doc-ic{width:32px;height:32px;font-size:12.5px;font-weight:800}
+
+/* 6) صفوف أوراق المندوب: نفس الفواصل والحشو */
+.app .s3-doc{border-radius:14px;padding:9px 11px;border-color:var(--s3r-line)}
+.app .s3-doc.ok{background:var(--s3r-soft);border-color:var(--s3r-line)}
+.app .s3-doc-tx b{font-size:12.5px;font-weight:800;color:var(--s3r-ink)}
+.app .s3-doc-tx small{font-size:11px;font-weight:700;color:var(--s3r-muted)}
+
+/* 7) لوحات الإدارة: صفوف بنفس الشكل */
+.app .s3-dsh-row{background:var(--s3r-soft);border-radius:12px;padding:9px 11px;border:1px solid var(--s3r-line)}
+.app .admin-row{border-bottom:1px solid var(--s3r-line);padding:11px 13px}
+.app .admin-row:last-child{border-bottom:0}

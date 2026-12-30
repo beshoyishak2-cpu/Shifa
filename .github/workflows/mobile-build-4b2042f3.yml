@@ -378,6 +378,12 @@ jobs:
           cp -f app-overlay/SareeAccount.tsx src/SareeAccount.tsx
           cp -f app-overlay/saree-account.css src/saree-account.css
           python3 app-overlay/patch-513.py
+      - name: patch-516 (unified list rows across every role)
+        run: |
+          cp -f app-overlay/SareeAccount.tsx src/SareeAccount.tsx
+          cp -f app-overlay/saree-account.css src/saree-account.css
+          cp -f app-overlay/saree-rows-unified.css src/saree-rows-unified.css
+          python3 app-overlay/patch-516.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |

@@ -145,3 +145,34 @@ body:has(.s3a-overlay) .mobile-bottom-nav{display:none!important}
 .s3a-hbtn:active{background:rgba(255,255,255,.16)}
 .s3a-hdot{position:absolute;top:5px;left:7px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:#fff;color:#FF5A1F;font-size:9px;font-weight:900;font-style:normal;display:grid;place-items:center;line-height:1}
 .app.dark .s3a-hdot{background:#FF5A1F;color:#fff}
+
+/* 515: توحيد القايمتين في شاشة «حسابي» — كارت «الحساب والأمان» بقى بنفس ستايل «عام»:
+   نفس المربع الرمادي الفاتح، نفس حجم الأيقونة، نفس ارتفاع السطر والمسافات، ونفس الوضع الليلي. */
+.saree-profile{
+  --s3a-card:#fff;--s3a-line:#E3E9EF;--s3a-ink:#0F172A;--s3a-muted:#5B6B7C;--s3a-chip:#F1F5FA;
+  --s3a-shadow:0 6px 18px rgba(15,23,42,.07);
+}
+.app.dark .saree-profile{
+  --s3a-card:#131B2E;--s3a-line:rgba(169,188,214,.16);--s3a-ink:#F8FAFC;--s3a-muted:#A9BCD6;--s3a-chip:rgba(255,255,255,.06);
+  --s3a-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.saree-profile .saree-profile-card{
+  border-radius:16px;border:1px solid var(--s3a-line);box-shadow:var(--s3a-shadow);
+  background:var(--s3a-card);overflow:hidden;display:flex;flex-direction:column;
+}
+.saree-profile .saree-menu-row{
+  display:flex;align-items:center;gap:11px;padding:11px 13px;border-top:1px solid var(--s3a-line);
+  background:transparent;color:var(--s3a-ink);text-align:right;width:100%;font:inherit;
+}
+.saree-profile .saree-menu-row:first-child{border-top:0}
+.saree-profile .saree-menu-ico{
+  width:32px;height:32px;border-radius:10px;background:var(--s3a-chip);color:var(--s3a-ink);
+  display:grid;place-items:center;flex:none;
+}
+.app.dark .saree-profile .saree-menu-ico{background:var(--s3a-chip);color:var(--s3a-ink)}
+.saree-profile .saree-menu-row b{flex:1;min-width:0;font-size:12px;font-weight:800;color:var(--s3a-ink)}
+.saree-profile .saree-menu-row small{font-size:10px;font-weight:700;color:var(--s3a-muted)}
+.saree-profile .saree-menu-chev{color:var(--s3a-muted);opacity:.75;flex:none}
+.saree-profile .saree-menu-row > svg{flex:none}
+.saree-profile .saree-menu-ico svg{color:inherit;width:17px;height:17px}
+.app.dark .saree-profile .saree-menu-row svg{color:var(--s3a-ink)}
