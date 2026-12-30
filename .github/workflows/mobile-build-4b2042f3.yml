@@ -384,6 +384,13 @@ jobs:
           cp -f app-overlay/saree-account.css src/saree-account.css
           cp -f app-overlay/saree-rows-unified.css src/saree-rows-unified.css
           python3 app-overlay/patch-516.py
+      - name: patch-520 (referral screen direction 1 + single coupon card in checkout)
+        run: |
+          cp -f app-overlay/SareeReferral.tsx src/SareeReferral.tsx
+          cp -f app-overlay/SareeStoreCoupon.tsx src/SareeStoreCoupon.tsx
+          cp -f app-overlay/saree-rows-unified.css src/saree-rows-unified.css
+          python3 app-overlay/patch-516.py
+          python3 app-overlay/patch-520.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
