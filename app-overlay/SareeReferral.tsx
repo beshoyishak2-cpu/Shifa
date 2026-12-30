@@ -57,6 +57,8 @@ export function SareeCreditLine() {
 
 export default function SareeReferral({ notify, notifyE }: { notify: (s: string, k?: 'ok' | 'err') => void; notifyE?: (s: string) => void }) {
   const [info, setInfo] = useState<Info | null>(null);
+  const [needLogin, setNeedLogin] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [needSql, setNeedSql] = useState(false);
@@ -76,8 +78,14 @@ export default function SareeReferral({ notify, notifyE }: { notify: (s: string,
   const load = async () => {
     if (!supabase) return;
     const { data, error } = await supabase.rpc('saree_my_referral');
-    if (error) { setNeedSql(true); return; }
-    setNeedSql(false);
+    if (error) {
+      const msg = String((error as any)?.message || '');
+      const code = String((error as any)?.code || '');
+      if (code === '42501' || /not_signed_in|permission denied|jwt/i.test(msg)) { setNeedLogin(true); setNeedSql(false); setLoadErr(''); return; }
+      if (code === '42883' || /does not exist|schema cache|could not find the function/i.test(msg)) { setNeedSql(true); setNeedLogin(false); setLoadErr(''); return; }
+      setLoadErr(msg || 'تعذر تحميل الإحالة'); setNeedSql(false); setNeedLogin(false); return;
+    }
+    setNeedSql(false); setNeedLogin(false); setLoadErr('');
     const r: any = data || {};
     setInfo({
       code: String(r.code || ''),
@@ -112,8 +120,14 @@ export default function SareeReferral({ notify, notifyE }: { notify: (s: string,
     } finally { setBusy(false); }
   };
 
+  if (needLogin) {
+    return <section className="panel" dir="rtl"><h2>هاات صاحبك</h2><p className="muted">سجّل دخولك الأول عشان يبقى ليك كود إحالة خاص بيك، وتقدر تكتب كود صاحبك.</p><p className="muted">الدخول من القائمة الجانبية ← «تسجيل الدخول».</p></section>;
+  }
   if (needSql) {
     return <section className="panel"><h2>هاات صاحبك</h2><p className="muted">الميزة دي محتاجة سكريبت الإحالة يتشغّل في قاعدة البيانات الأول.</p></section>;
+  }
+  if (loadErr) {
+    return <section className="panel" dir="rtl"><h2>هاات صاحبك</h2><p className="muted">مش قادرين نحمّل بيانات الإحالة دلوقتي. جرّب تاني بعد شوية.</p><button type="button" className="primary" onClick={() => { setLoadErr(''); void load(); }}>جرّب تاني</button></section>;
   }
 
   return (
