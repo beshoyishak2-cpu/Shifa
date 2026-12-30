@@ -391,7 +391,7 @@ jobs:
           cp -f app-overlay/saree-rows-unified.css src/saree-rows-unified.css
           python3 app-overlay/patch-516.py
           python3 app-overlay/patch-520.py
-      - name: patch-524 (admin home sections: 3-state control, hidden sections off the home)
+      - name: patch-524 (admin home sections 3-state control + hidden off home)
         run: python3 app-overlay/patch-524.py
       - run: npm run build
       - name: Verify city spelling in web bundle
