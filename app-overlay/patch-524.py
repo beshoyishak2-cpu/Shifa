@@ -50,3 +50,5 @@ for old, new in pairs:
     a = a.replace(old, new, 1)
 APP.write_text(a, encoding='utf-8')
 print('patch-524: admin sections 3-state control + home hides hidden sections')
+
+# build trigger 2026-12-30
