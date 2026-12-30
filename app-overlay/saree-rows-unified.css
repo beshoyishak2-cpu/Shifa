@@ -101,3 +101,14 @@
 .app.dark .saree-drawer .drawer-account .outline{background:rgba(255,255,255,.1) !important;color:#F8FAFC !important}
 .app.dark .saree-drawer .close{background:rgba(255,255,255,.12) !important;color:#F8FAFC !important}
 .app.dark .saree-drawer .drawer-tools .menu-link svg{background:rgba(255,255,255,.1) !important;color:#F8FAFC !important}
+
+/* 518: مربعات أيقونات «القائمة» رمادي محايد زي باقي التطبيق (مش خوخي) — نفس الترتيب بدون أي تغيير */
+.saree-drawer .menu-link svg{background:var(--s3r-chip,#F1F5FA) !important;color:var(--s3r-ink,#0F172A) !important}
+.app.dark .saree-drawer .menu-link svg,.dark .saree-drawer .menu-link svg{background:rgba(255,255,255,.06) !important;color:#F8FAFC !important}
+.saree-drawer .drawer-tools .menu-link svg{background:rgba(255,255,255,.22) !important;color:#fff !important}
+.app.dark .saree-drawer .drawer-tools .menu-link svg{background:rgba(255,255,255,.1) !important;color:#F8FAFC !important}
+
+/* 518b: نص زرار «دخول برقم الهاتف» جوه هيدر «القائمة» — لازم يتغلب على قاعدة #root#root#root البيضاء */
+#root#root#root .saree-drawer .drawer-account .login-btn{background:#fff !important;color:#FF5A1F !important}
+.app.dark #root#root#root .saree-drawer .drawer-account .login-btn{background:#FF5A1F !important;color:#fff !important}
+#root#root#root .saree-drawer .drawer-account .outline{background:rgba(255,255,255,.18) !important;color:#fff !important}
