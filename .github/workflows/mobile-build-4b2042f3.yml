@@ -397,6 +397,8 @@ jobs:
         run: python3 app-overlay/patch-525.py
       - name: patch-526 (admin visual system - cards, chips, buttons, search, titles)
         run: python3 app-overlay/patch-526.py
+      - name: patch-527 (drawer guest block - login button only, dark toggle as menu row)
+        run: python3 app-overlay/patch-527.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
