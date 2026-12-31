@@ -412,6 +412,8 @@ jobs:
           python3 app-overlay/patch-532.py
       - name: patch-533 (bell list and push tap follow the notification link)
         run: python3 app-overlay/patch-533.py
+      - name: patch-534 (every notification opens its own screen)
+        run: python3 app-overlay/patch-534.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |

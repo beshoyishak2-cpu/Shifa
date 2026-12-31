@@ -283,3 +283,80 @@
   flex: none;
 }
 .s3b[data-dk='1'] .s3b-logn { background: #22303f; }
+
+/* 534: الجدولة */
+.s3b-times { display: flex; flex-wrap: wrap; gap: 7px; }
+.s3b-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffe1d1;
+  color: #0f172a;
+  border-radius: 999px;
+  padding: 5px 6px 5px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.s3b[data-dk='1'] .s3b-time { background: #22303f; color: #f8fafc; }
+.s3b-time button {
+  border: 0;
+  background: rgba(15, 23, 42, 0.12);
+  color: inherit;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  font-family: inherit;
+}
+.s3b[data-dk='1'] .s3b-time button { background: rgba(255, 255, 255, 0.14); }
+.s3b-timeinput {
+  border: 1px solid #edf1f5;
+  background: #f7f8f5;
+  border-radius: 11px;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 13px;
+  color: #0f172a;
+}
+.s3b[data-dk='1'] .s3b-timeinput { border-color: #243244; background: #1b2637; color: #f8fafc; }
+.s3b-switch { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-switch { color: #a9bcd6; }
+.s3b-switch input { width: 18px; height: 18px; accent-color: #ff5a1f; }
+.s3b-plan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #edf1f5;
+  padding-bottom: 9px;
+}
+.s3b-plan:last-child { border: 0; padding-bottom: 0; }
+.s3b[data-dk='1'] .s3b-plan { border-color: #243244; }
+.s3b-planmain { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.s3b-planmain b { font-size: 12.5px; font-weight: 800; }
+.s3b-planmain small { font-size: 10.5px; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-planmain small { color: #a9bcd6; }
+.s3b-planact { display: flex; align-items: center; gap: 6px; flex: none; }
+.s3b-toggle {
+  border: 1px solid #edf1f5;
+  background: transparent;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  color: #5b6b7c;
+  cursor: pointer;
+}
+.s3b-toggle.on { background: #ff5a1f; border-color: #ff5a1f; color: #fff; }
+.s3b[data-dk='1'] .s3b-toggle { border-color: #243244; color: #a9bcd6; }
+.s3b-del {
+  border: 0;
+  background: transparent;
+  color: #b4231f;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
