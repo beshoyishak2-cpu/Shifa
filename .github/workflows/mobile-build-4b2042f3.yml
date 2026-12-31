@@ -410,6 +410,8 @@ jobs:
           cp -f app-overlay/SareeBroadcast.tsx src/SareeBroadcast.tsx
           cp -f app-overlay/saree-broadcast.css src/saree-broadcast.css
           python3 app-overlay/patch-532.py
+      - name: patch-533 (bell list and push tap follow the notification link)
+        run: python3 app-overlay/patch-533.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
