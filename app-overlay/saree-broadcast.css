@@ -1,0 +1,285 @@
+/* 532: شاشة «إشعار لكل العملاء» — نفس لغة لوحة الأدمن (كروت، حدود، برتقالي #FF5A1F). */
+.s3b {
+  display: grid;
+  gap: 12px;
+  padding: 2px 0 28px;
+  color: #0f172a;
+  font-size: 13.5px;
+}
+.s3b[data-dk='1'] { color: #f8fafc; }
+
+.s3b-top {
+  display: grid;
+  gap: 3px;
+  padding: 2px 2px 4px;
+}
+.s3b-top b { font-size: 16px; font-weight: 900; }
+.s3b-top span { font-size: 11.5px; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-top span { color: #a9bcd6; }
+
+.s3b-note {
+  border: 1px solid #ffd8b5;
+  background: #ffe1d1;
+  color: #0f172a;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.s3b-card {
+  display: grid;
+  gap: 9px;
+  background: #fff;
+  border: 1px solid #edf1f5;
+  border-radius: 16px;
+  padding: 13px;
+  box-shadow: 0 3px 12px rgba(18, 60, 45, 0.03);
+}
+.s3b[data-dk='1'] .s3b-card {
+  background: #16202e;
+  border-color: #243244;
+  box-shadow: none;
+}
+.s3b-card > b { font-size: 13px; font-weight: 800; }
+
+.s3b-muted { font-size: 11.5px; line-height: 1.6; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-muted { color: #a9bcd6; }
+
+/* الكروت المحفوظة */
+.s3b-cards { display: flex; gap: 9px; overflow-x: auto; padding-bottom: 2px; }
+.s3b-th {
+  width: 82px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  font: inherit;
+  cursor: pointer;
+}
+.s3b-th img,
+.s3b-th .s3b-thph {
+  width: 82px;
+  height: 52px;
+  border-radius: 11px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #16202e;
+  border: 2px solid transparent;
+  color: #ff5a1f;
+  font-size: 18px;
+}
+.s3b-th.on img,
+.s3b-th.on .s3b-thph { border-color: #ff5a1f; box-shadow: 0 0 0 3px rgba(255, 90, 31, 0.18); }
+.s3b-th i {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #5b6b7c;
+  text-align: center;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s3b[data-dk='1'] .s3b-th i { color: #a9bcd6; }
+.s3b-th.on i { color: #ff5a1f; }
+
+.s3b-add {
+  width: 56px;
+  height: 52px;
+  flex: none;
+  border-radius: 11px;
+  border: 1.5px dashed #c9d4e0;
+  background: transparent;
+  color: #5b6b7c;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.s3b[data-dk='1'] .s3b-add { border-color: #2e3d52; color: #a9bcd6; }
+
+.s3b-file { font-size: 11px; }
+.s3b-link {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: #b4231f;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* الحقول */
+.s3b-field { display: grid; gap: 5px; position: relative; }
+.s3b-field i { font-style: normal; font-size: 11px; font-weight: 800; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-field i { color: #a9bcd6; }
+.s3b-field input,
+.s3b-field textarea,
+.s3b-field select {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #edf1f5;
+  background: #f7f8f5;
+  border-radius: 11px;
+  padding: 10px 11px;
+  font: inherit;
+  font-size: 13px;
+  color: #0f172a;
+  resize: vertical;
+}
+.s3b[data-dk='1'] .s3b-field input,
+.s3b[data-dk='1'] .s3b-field textarea,
+.s3b[data-dk='1'] .s3b-field select {
+  border-color: #243244;
+  background: #1b2637;
+  color: #f8fafc;
+}
+.s3b-field small {
+  justify-self: end;
+  font-size: 10px;
+  color: #8ea0b3;
+}
+
+.s3b-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.s3b-btn {
+  border: 0;
+  border-radius: 12px;
+  padding: 9px 12px;
+  background: #ffe1d1;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.s3b[data-dk='1'] .s3b-btn { background: #22303f; color: #ff5a1f; }
+
+/* معاينة الإشعار */
+.s3b-prev {
+  display: grid;
+  gap: 9px;
+  border-radius: 16px;
+  padding: 13px;
+  background: radial-gradient(120% 120% at 80% 0%, #22334a 0%, #101a28 60%, #070c14 100%);
+}
+.s3b-phead { display: flex; align-items: center; gap: 7px; flex-direction: row-reverse; justify-content: flex-end; }
+.s3b-pico {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  flex: none;
+  background: #16202e url('/brand/sari3-icon.png') center/cover;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+}
+.s3b-papp { font-size: 11.5px; font-weight: 800; color: #ff7a3c; }
+.s3b-pwhen { font-size: 10.5px; color: rgba(255, 255, 255, 0.5); }
+.s3b-pbody { display: flex; gap: 10px; flex-direction: row-reverse; align-items: flex-start; }
+.s3b-pthumb {
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+  overflow: hidden;
+  flex: none;
+  background: #0a1220;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+}
+.s3b-pthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.s3b-ptxt { flex: 1; min-width: 0; text-align: right; display: grid; gap: 3px; }
+.s3b-ptitle {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.s3b-psub {
+  font-size: 12.5px;
+  color: rgba(226, 236, 248, 0.76);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* الجمهور والإرسال */
+.s3b-aud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff3ec;
+  border: 1px solid #ffd9c6;
+}
+.s3b[data-dk='1'] .s3b-aud { background: rgba(255, 90, 31, 0.12); border-color: rgba(255, 90, 31, 0.34); }
+.s3b-aud b { font-size: 19px; font-weight: 900; color: #ff5a1f; line-height: 1; }
+.s3b-aud span { font-size: 11.5px; line-height: 1.45; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-aud span { color: #a9bcd6; }
+
+.s3b-send {
+  border: 0;
+  border-radius: 13px;
+  padding: 13px;
+  background: #ff5a1f;
+  color: #fff;
+  font: inherit;
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(255, 90, 31, 0.26);
+}
+.s3b-send:disabled { opacity: 0.45; box-shadow: none; cursor: default; }
+.s3b-send.danger { background: #b4231f; box-shadow: 0 8px 18px rgba(180, 35, 31, 0.26); }
+.s3b-cancel {
+  border: 1px solid #edf1f5;
+  background: transparent;
+  border-radius: 12px;
+  padding: 10px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #5b6b7c;
+  cursor: pointer;
+}
+.s3b[data-dk='1'] .s3b-cancel { border-color: #243244; color: #a9bcd6; }
+
+/* السجل */
+.s3b-log { display: flex; align-items: center; gap: 9px; border-bottom: 1px solid #edf1f5; padding-bottom: 8px; }
+.s3b-log:last-child { border: 0; padding-bottom: 0; }
+.s3b[data-dk='1'] .s3b-log { border-color: #243244; }
+.s3b-logico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #ffe1d1;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  flex: none;
+}
+.s3b[data-dk='1'] .s3b-logico { background: #22303f; }
+.s3b-logtxt { flex: 1; min-width: 0; display: grid; }
+.s3b-logtxt b { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s3b-logtxt small { font-size: 10.5px; color: #5b6b7c; }
+.s3b[data-dk='1'] .s3b-logtxt small { color: #a9bcd6; }
+.s3b-logn {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ff5a1f;
+  background: #ffe1d1;
+  border-radius: 999px;
+  padding: 3px 9px;
+  flex: none;
+}
+.s3b[data-dk='1'] .s3b-logn { background: #22303f; }

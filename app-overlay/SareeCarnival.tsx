@@ -203,48 +203,151 @@ export function SareeCouponSheet({
 }
 
 // ───────────────────────────── العجلة ─────────────────────────────
-function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) {
+const S3C_STAR = (() => {
+  const p: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = ((-90 + i * 36) * Math.PI) / 180;
+    const r = i % 2 ? 2.75 : 6.6;
+    p.push(`${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`);
+  }
+  return p.join(' ');
+})();
+
+function Wheel({ rotation, spinning, phase, hit }: { rotation: number; spinning: boolean; phase: 'idle' | 'creep' | 'spin'; hit: boolean }) {
   const R = 104;
   const C = 120;
+  const SEG = 45;
+  const rad = (a: number) => (a * Math.PI) / 180;
   const slice = (i: number) => {
-    const start = (-90 - 22.5 + i * 45) * (Math.PI / 180);
-    const end = start + (45 * Math.PI) / 180;
-    const x1 = C + R * Math.cos(start);
-    const y1 = C + R * Math.sin(start);
-    const x2 = C + R * Math.cos(end);
-    const y2 = C + R * Math.sin(end);
+    const a0 = -90 - SEG / 2 + i * SEG;
+    const a1 = a0 + SEG;
+    const x1 = C + R * Math.cos(rad(a0));
+    const y1 = C + R * Math.sin(rad(a0));
+    const x2 = C + R * Math.cos(rad(a1));
+    const y2 = C + R * Math.sin(rad(a1));
     return `M ${C} ${C} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
   };
+  const fillOf: Record<string, string> = { orange: 'url(#s3cOrange)', navy: 'url(#s3cNavy)', gold: 'url(#s3cAmber)' };
+  const iconOf = (label: string) => (label.includes('نقاط') ? 'star' : label.includes('%') ? 'pct' : 'coin');
+  const studs = Array.from({ length: 28 }, (_, i) => {
+    const a = rad(i * (360 / 28) - 90);
+    return { x: C + 110.6 * Math.cos(a), y: C + 110.6 * Math.sin(a), b: i % 2 === 1 };
+  });
+  const transition =
+    phase === 'creep' ? 'transform 2.4s linear' : phase === 'spin' ? 'transform 4s cubic-bezier(.12,.74,.1,1)' : 'none';
   return (
-    <div className={'s3c-wheel' + (spinning ? ' is-spinning' : '')}>
-      <span className="s3c-pointer" aria-hidden="true" />
+    <div className={'s3c-wheel' + (spinning ? ' is-spinning' : '') + (hit ? ' is-hit' : '')}>
       <svg viewBox="0 0 240 240" className="s3c-wheel-svg" role="img" aria-label="عجلة كرنفال سريع">
-        <circle cx={C} cy={C} r={R + 6} className="s3c-wheel-rim" />
-        <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: `${C}px ${C}px`, transition: 'transform 4.6s cubic-bezier(.15,.85,.2,1)' }}>
+        <defs>
+          <linearGradient id="s3cRing" x1="0.1" y1="0" x2="0.75" y2="1">
+            <stop offset="0" stopColor="#FFFCEB" /><stop offset="0.14" stopColor="#FFE7A8" />
+            <stop offset="0.34" stopColor="#F9C558" /><stop offset="0.52" stopColor="#E2A232" />
+            <stop offset="0.68" stopColor="#F7C662" /><stop offset="0.85" stopColor="#D2912A" />
+            <stop offset="1" stopColor="#FFEFC4" />
+          </linearGradient>
+          <radialGradient id="s3cNavy" cx="0.42" cy="0.34" r="0.72">
+            <stop offset="0" stopColor="#31465F" /><stop offset="0.55" stopColor="#16202E" /><stop offset="1" stopColor="#080D15" />
+          </radialGradient>
+          <radialGradient id="s3cOrange" cx="0.42" cy="0.34" r="0.72">
+            <stop offset="0" stopColor="#FF8F55" /><stop offset="0.5" stopColor="#FF5A1F" /><stop offset="1" stopColor="#C93A05" />
+          </radialGradient>
+          <radialGradient id="s3cAmber" cx="0.42" cy="0.34" r="0.72">
+            <stop offset="0" stopColor="#FFE9AE" /><stop offset="0.45" stopColor="#F9C258" /><stop offset="1" stopColor="#C8891F" />
+          </radialGradient>
+          <radialGradient id="s3cHub" cx="0.34" cy="0.26" r="0.9">
+            <stop offset="0" stopColor="#FFFBE8" /><stop offset="0.3" stopColor="#FFE0A0" />
+            <stop offset="0.62" stopColor="#F2B84C" /><stop offset="0.86" stopColor="#C9882A" /><stop offset="1" stopColor="#F6C877" />
+          </radialGradient>
+          <linearGradient id="s3cGoldIco" x1="0.1" y1="0" x2="0.45" y2="1">
+            <stop offset="0" stopColor="#FFFDF0" /><stop offset="0.4" stopColor="#FFDC8C" /><stop offset="1" stopColor="#C8811C" />
+          </linearGradient>
+          <linearGradient id="s3cPtr" x1="0.2" y1="0" x2="0.6" y2="1">
+            <stop offset="0" stopColor="#FFF6DC" /><stop offset="0.45" stopColor="#FFD98A" /><stop offset="1" stopColor="#C8811C" />
+          </linearGradient>
+          <radialGradient id="s3cBulb" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="#FFFDF4" stopOpacity="0.95" /><stop offset="0.35" stopColor="#FFE9B4" stopOpacity="0.55" />
+            <stop offset="0.7" stopColor="#FFC65A" stopOpacity="0.22" /><stop offset="1" stopColor="#FFC65A" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="s3cGloss" cx="0.34" cy="0.2" r="0.62">
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.11" /><stop offset="0.5" stopColor="#FFFFFF" stopOpacity="0.035" />
+            <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        <circle cx={C} cy={C} r={112.6} fill="none" stroke="url(#s3cRing)" strokeWidth={14.2} />
+        <circle cx={C} cy={C} r={119.2} fill="none" stroke="#FFEFC4" strokeOpacity={0.45} strokeWidth={0.9} />
+        <circle cx={C} cy={C} r={105.4} fill="none" stroke="#8A5A16" strokeOpacity={0.5} strokeWidth={1.1} />
+
+        {studs.map((s, i) => (
+          <g key={'b' + i} className={s.b ? 's3c-stud-b' : 's3c-stud-a'}>
+            <circle cx={s.x} cy={s.y} r={6.4} fill="url(#s3cBulb)" />
+            <circle cx={s.x} cy={s.y} r={1.75} fill="#FFF7DC" />
+            <circle cx={s.x} cy={s.y} r={1.75} fill="none" stroke="#FFD37A" strokeOpacity={0.7} strokeWidth={0.6} />
+          </g>
+        ))}
+
+        <g style={{ transform: `rotate(${rotation}deg)`, transformOrigin: `${C}px ${C}px`, transition }}>
           {CARNIVAL_SEGMENTS.map((s, i) => (
-            <path key={i} d={slice(i)} className={'s3c-seg s3c-seg-' + s.tone} />
+            <path key={i} d={slice(i)} fill={fillOf[s.tone] || fillOf.orange} stroke="#0B0F16" strokeOpacity={0.85} strokeWidth={1.3} />
+          ))}
+          {CARNIVAL_SEGMENTS.map((s, i) => (
+            <path key={'e' + i} d={slice(i)} fill="none" stroke="#FFDFA2" strokeOpacity={0.6} strokeWidth={0.55} />
           ))}
           {CARNIVAL_SEGMENTS.map((s, i) => {
-            const mid = (-90 + i * 45) * (Math.PI / 180);
-            const tx = C + R * 0.66 * Math.cos(mid);
-            const ty = C + R * 0.66 * Math.sin(mid);
-            const deg = -90 + i * 45;
+            const deg = -90 + i * SEG;
+            const ix = C + 84 * Math.cos(rad(deg));
+            const iy = C + 84 * Math.sin(rad(deg));
+            const kind = iconOf(s.label);
+            return (
+              <g key={'i' + i} transform={`translate(${ix.toFixed(2)} ${iy.toFixed(2)}) rotate(${deg + 90})`}>
+                {kind === 'star' ? (
+                  <polygon points={S3C_STAR} fill="url(#s3cGoldIco)" stroke="#8A5A16" strokeWidth={0.5} strokeOpacity={0.55} />
+                ) : kind === 'pct' ? (
+                  <>
+                    <circle r={5.6} fill="url(#s3cGoldIco)" stroke="#8A5A16" strokeWidth={0.5} strokeOpacity={0.55} />
+                    <text y={2.3} textAnchor="middle" fontSize={7.2} fontWeight={900} fill="#7A4E12">%</text>
+                  </>
+                ) : (
+                  <>
+                    <circle r={6.5} fill="url(#s3cGoldIco)" stroke="#8A5A16" strokeWidth={0.55} strokeOpacity={0.6} />
+                    <circle r={4.6} fill="none" stroke="#FFF6DC" strokeWidth={0.8} strokeOpacity={0.85} />
+                    <path d="M0 -2.6 L1.6 0 L0 2.6 L-1.6 0 Z" fill="#C8871F" opacity={0.85} />
+                  </>
+                )}
+              </g>
+            );
+          })}
+          {CARNIVAL_SEGMENTS.map((s, i) => {
+            const deg = -90 + i * SEG;
+            const tx = C + 61 * Math.cos(rad(deg));
+            const ty = C + 61 * Math.sin(rad(deg));
             return (
               <text
                 key={'t' + i}
-                x={tx}
-                y={ty}
+                x={tx.toFixed(2)}
+                y={ty.toFixed(2)}
                 className={'s3c-seg-label' + (s.tone === 'gold' ? ' on-gold' : '')}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                transform={`rotate(${deg + 90} ${tx} ${ty})`}
+                transform={`rotate(${deg + 90} ${tx.toFixed(2)} ${ty.toFixed(2)})`}
               >
                 {s.label}
               </text>
             );
           })}
         </g>
-        <circle cx={C} cy={C} r={40} className="s3c-wheel-hub" />
+
+        <circle cx={C} cy={C} r={43} fill="#2A1B08" opacity={0.28} />
+        <circle cx={C} cy={C} r={41.5} fill="url(#s3cHub)" stroke="#B87A22" strokeWidth={1.2} />
+        <circle cx={C} cy={C} r={36} fill="none" stroke="#FFF3D0" strokeOpacity={0.6} strokeWidth={0.8} />
+        <circle cx={C} cy={C} r={112} fill="url(#s3cGloss)" pointerEvents="none" />
+
+        <g className="s3c-ptr">
+          <path d="M120 46 C110 33 104 25.5 104 16 C104 7.2 111.2 1.5 120 1.5 C128.8 1.5 136 7.2 136 16 C136 25.5 130 33 120 46 Z" fill="#FFC65A" opacity={0.3} />
+          <path d="M120 41 C112 30.5 106.5 24 106.5 15.8 C106.5 8.4 112.5 4 120 4 C127.5 4 133.5 8.4 133.5 15.8 C133.5 24 128 30.5 120 41 Z" fill="url(#s3cPtr)" stroke="#9A6413" strokeWidth={0.8} />
+          <circle cx={120} cy={15.6} r={7.7} fill="#FF5A1F" stroke="#B03A0B" strokeWidth={0.7} />
+          <circle cx={117.6} cy={13.1} r={2.5} fill="#FFD9C2" opacity={0.45} />
+        </g>
       </svg>
       <img className="s3c-hub-logo" src="/brand/saree-trip-bike.svg" alt="" aria-hidden="true" />
     </div>
@@ -325,6 +428,8 @@ export function SareeCarnivalScreen({
   const [spinning, setSpinning] = useState(false);
   const [sheet, setSheet] = useState<LoyaltyCoupon | null>(null);
   const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'creep' | 'spin'>('idle');
+  const [hit, setHit] = useState(false);
   const rotRef = useRef(0);
 
   const points = state?.points ?? 0;
@@ -378,27 +483,40 @@ export function SareeCarnivalScreen({
       return;
     }
     setSpinning(true);
+    setHit(false);
+    // زحف بطيء 2.4 ثانية، بعدها اللفة الحقيقية 4 ثواني، وبعد الوقوف المؤشر بيهتز
+    setPhase('creep');
+    rotRef.current += 18;
+    setRotation(rotRef.current);
+    const creepDone = new Promise((res) => setTimeout(res, 2400));
     try {
       const { data, error } = await supabase.rpc('saree_loyalty_spin');
       if (error) throw error;
       const r = data as any;
       if (!r || !r.ok) {
+        setPhase('idle');
         notify(String((r && r.message) || 'مش قادر ألف دلوقتي'), 'err');
         setSpinning(false);
         void load();
         return;
       }
+      await creepDone;
       const seg = Math.max(0, Math.min(7, Number(r.segment) || 0));
       const base = Math.ceil(rotRef.current / 360) * 360;
       const target = base + 360 * 5 + ((360 - seg * 45) % 360);
+      setPhase('spin');
       rotRef.current = target;
       setRotation(target);
-      await new Promise((res) => setTimeout(res, 4750));
+      await new Promise((res) => setTimeout(res, 4050));
+      setPhase('idle');
+      setHit(true);
+      window.setTimeout(() => setHit(false), 760);
       if (r.coupon) setSheet(r.coupon as LoyaltyCoupon);
       else notify('مبروك! كسبت ' + num(Number(r.points) || 0) + ' نقطة');
       pingLoyalty();
       void load();
     } catch {
+      setPhase('idle');
       notify('مش قادر ألف دلوقتي — جرّب تاني', 'err');
     }
     setSpinning(false);
@@ -460,7 +578,7 @@ export function SareeCarnivalScreen({
       <div className="s3c-body" data-view={view}>
       {view === 'wheel' ? (
         <>
-          <Wheel rotation={rotation} spinning={spinning} />
+          <Wheel rotation={rotation} spinning={spinning} phase={phase} hit={hit} />
           <button type="button" className="s3c-btn s3c-btn-main s3c-btn-spin" disabled={spinning || spinned} onClick={() => void spin()}>
             <i>{spinned ? 'بكرة' : 'مجاناً'}</i>
             <span>{spinning ? 'بتلف…' : spinned ? 'لفة النهاردة خلصت' : 'لف العجلة دلوقتي'}</span>
