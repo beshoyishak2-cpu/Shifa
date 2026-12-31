@@ -72,3 +72,5 @@ if "link_to" not in p:
     APP.write_text(p, encoding='utf-8')
 
 print('patch-532: ok')
+
+# (532) نهاية الباتش — مفيش أي تغيير تاني.
