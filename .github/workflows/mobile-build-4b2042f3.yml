@@ -416,6 +416,8 @@ jobs:
         run: python3 app-overlay/patch-534.py
       - name: patch-535 (logout rows, guest login in orders, scan overload args, courier card session guard, orders counter, Arabic upload button, desktop sidebar)
         run: python3 app-overlay/patch-535.py
+      - name: patch-536 (add-product CTA opens the form, desktop dock padding, delivery sheet scrolls)
+        run: python3 app-overlay/patch-536.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
