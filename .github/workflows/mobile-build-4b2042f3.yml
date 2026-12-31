@@ -418,6 +418,8 @@ jobs:
         run: python3 app-overlay/patch-535.py
       - name: patch-536 (add-product CTA opens the form, desktop dock padding, delivery sheet scrolls)
         run: python3 app-overlay/patch-536.py
+      - name: patch-537 (update gate reads saree_app_config, direct APK link, admin build-number field)
+        run: python3 app-overlay/patch-537.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
