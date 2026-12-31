@@ -420,6 +420,8 @@ jobs:
         run: python3 app-overlay/patch-536.py
       - name: patch-537 (update gate reads saree_app_config, direct APK link, admin build-number field)
         run: python3 app-overlay/patch-537.py
+      - name: patch-537b (cuisines row retries instead of staying empty)
+        run: python3 app-overlay/patch-537b-cuisines.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
