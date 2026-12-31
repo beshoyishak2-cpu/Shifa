@@ -414,6 +414,8 @@ jobs:
         run: python3 app-overlay/patch-533.py
       - name: patch-534 (every notification opens its own screen)
         run: python3 app-overlay/patch-534.py
+      - name: patch-535 (logout rows, guest login in orders, scan overload args, courier card session guard, orders counter, Arabic upload button, desktop sidebar)
+        run: python3 app-overlay/patch-535.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
