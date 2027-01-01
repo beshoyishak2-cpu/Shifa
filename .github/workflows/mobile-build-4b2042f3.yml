@@ -424,6 +424,8 @@ jobs:
         run: python3 app-overlay/patch-537b-cuisines.py
       - name: patch-537c (pull-to-refresh really reloads every screen, retry inside the product sheet)
         run: python3 app-overlay/patch-537c-refresh.py
+      - name: patch-538 (order number on the done screen, address saved without a map pin, reason when the address is missing, courier performance as a tab, payment keys on one source, admin stores counter, drawer header 172, APKPure links)
+        run: python3 app-overlay/patch-538.py
       - run: npm run build
       - name: Verify city spelling in web bundle
         run: |
