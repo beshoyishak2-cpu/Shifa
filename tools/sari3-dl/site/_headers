@@ -1,0 +1,10 @@
+/saree.apk
+  Content-Type: application/vnd.android.package-archive
+  Cache-Control: public, max-age=300
+  Content-Disposition: attachment; filename="saree.apk"
+
+/download
+  Cache-Control: public, max-age=60
+
+/latest.json
+  Cache-Control: no-store

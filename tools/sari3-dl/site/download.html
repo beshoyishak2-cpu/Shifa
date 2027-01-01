@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>حمّل تطبيق سريع — توصيل طلبات في ملوى</title>
+<meta name="description" content="حمّل تطبيق سريع على أندرويد: مطاعم وصيدليات وبقالة وخضار ومشاوير داخل ملوى. الدفع عند الاستلام.">
+<meta property="og:title" content="حمّل تطبيق سريع">
+<meta property="og:description" content="توصيل طلبات في ملوى — الدفع عند الاستلام.">
+<meta property="og:image" content="https://sari3.pages.dev/brand/sari3-word.png">
+<link rel="icon" href="/brand/sari3-word.png">
+<style>
+@font-face{font-family:Cairo;src:url(/fonts/cairo-arabic.woff2) format('woff2');font-weight:200 1000;font-display:swap}
+:root{--navy:#064072;--orange:#EF8843;--ink:#0F1B2A;--muted:#84909D;--line:#E3E9EF;--bg:#F5F7FA;--soft:#FDF1E8}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff}
+body{font-family:Cairo,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--ink);line-height:1.7;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:0 14px 30px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 2px 10px}
+.brand-lock{display:flex;align-items:center;gap:7px;direction:rtl}
+.bl-word{display:block;width:67px;height:26px;background:url(/brand/sari3-word.png) center/contain no-repeat}
+.bl-art{display:block;width:30px;height:26px;background:url(/brand/sari3-bars.svg) center/contain no-repeat}
+.home-link{color:var(--navy);font-size:11.5px;font-weight:800;text-decoration:none;opacity:.85}
+.hero{background:var(--navy);border-radius:26px;padding:20px 16px 18px;color:#fff;box-shadow:0 16px 34px rgba(6,64,114,.18)}
+.hero-top{display:flex;align-items:center;gap:8px}
+.hero-copy{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.hero-copy small{font-size:10.5px;font-weight:800;color:#9FB6C9}
+.hero-copy b{font-size:22px;font-weight:900;line-height:1.45;letter-spacing:-.3px}
+.hero-copy b em{display:block;font-style:normal;color:var(--orange)}
+.hero-copy p{margin:3px 0 0;font-size:12px;font-weight:600;color:#C9DBEA;line-height:1.7}
+.hero-art{flex:none;width:120px;height:118px;display:grid;place-items:center;margin-inline-start:-4px}
+.hero-art img{width:100%;height:100%;object-fit:contain}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:flex;align-items:center;gap:7px;background:#ffffff12;border:1px solid #ffffff2e;border-radius:999px;padding:8px 13px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--orange);display:block}
+.dl{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 0;background:var(--orange);color:#fff;text-decoration:none;border-radius:18px;padding:17px 16px;font-size:17px;font-weight:900;box-shadow:0 12px 26px rgba(239,136,67,.34);-webkit-tap-highlight-color:transparent}
+.dl:active{transform:translateY(1px)}
+.dl svg{width:22px;height:22px;flex:none}
+.dl small{display:block;font-size:10.5px;font-weight:700;color:#FFF2E8;margin-top:1px}
+.dl-txt{display:flex;flex-direction:column;align-items:center;line-height:1.35}
+.meta{margin:9px 2px 0;text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
+.meta b{color:#031D33;font-weight:800}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 10px}
+.section-title h2{margin:0;font-size:15px;font-weight:800;color:#031D33}
+.steps{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.step{display:flex;align-items:flex-start;gap:11px;padding:13px 12px;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step .n{width:28px;height:28px;border-radius:9px;background:var(--soft);color:var(--navy);display:grid;place-items:center;font-size:12.5px;font-weight:900;flex:none;margin-top:2px}
+.step b{display:block;font-size:13px;font-weight:800;color:#031D33}
+.step p{margin:2px 0 0;font-size:11.5px;font-weight:600;color:#5A6B7C;line-height:1.75}
+.note{display:flex;align-items:flex-start;gap:10px;margin-top:12px;background:var(--soft);border-radius:14px;padding:12px 13px;font-size:11.5px;font-weight:700;color:#7A4A22;line-height:1.8}
+.note span{flex:none;font-size:15px}
+.rows{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;align-items:center;gap:11px;padding:13px 12px;text-decoration:none;color:#031D33;font-size:12.5px;font-weight:700;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .ic{width:34px;height:34px;border-radius:11px;background:var(--soft);display:grid;place-items:center;font-size:16px;flex:none}
+.row .chev{margin-inline-start:auto;display:grid;place-items:center}
+footer{margin-top:18px;text-align:center;font-size:10.5px;font-weight:600;color:var(--muted)}
+footer a{color:var(--navy);font-weight:800;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="brand-lock"><i class="bl-word"></i><i class="bl-art"></i></span>
+    <a class="home-link" href="/">عن سريع</a>
+  </header>
+
+  <section class="hero">
+    <div class="hero-top">
+      <div class="hero-copy">
+        <small>تطبيق سريع للأندرويد</small>
+        <b>كل ملوى <em>في تطبيق واحد</em></b>
+        <p>مطاعم، صيدليات، بقالة، خضار، ومشاوير<br>وتوصيل لحد باب البيت</p>
+      </div>
+      <div class="hero-art"><img src="/brand/sari3-mark-w.svg" alt="سريع"></div>
+    </div>
+    <div class="chips">
+      <span class="chip"><i></i>الدفع عند الاستلام</span>
+      <span class="chip"><i></i>كباتن محليين</span>
+    </div>
+  </section>
+
+  <a class="dl" href="/saree.apk" download="saree.apk" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>
+    <span class="dl-txt"><span>تحميل التطبيق</span><small>ملف APK · <span id="sz">11</span> ميجا</small></span>
+  </a>
+  <div class="meta">آخر نسخة <b id="ver">1.0.540</b> · أندرويد 7 وأحدث</div>
+
+  <div class="section-title"><h2>طريقة التثبيت</h2></div>
+  <div class="steps">
+    <div class="step"><span class="n">1</span><div><b>دوس «تحميل التطبيق»</b><p>الملف هينزل على الموبايل في مجلد التنزيلات.</p></div></div>
+    <div class="step"><span class="n">2</span><div><b>افتح الملف ودوس «تثبيت»</b><p>لو ظهر تحذير إن التثبيت من مصدر غير معروف، دوس «الإعدادات» ثم «السماح»، وكمّل التثبيت. ده بيحصل مع أي تطبيق مش من جوجل بلاي.</p></div></div>
+    <div class="step"><span class="n">3</span><div><b>افتح التطبيق وسجل حسابك</b><p>برقم موبايلك، وابدأ تطلب من أقرب المتاجر في ملوى.</p></div></div>
+  </div>
+
+  <div class="note"><span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#EF8843" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.1"/></svg></span><div>التطبيق مجاني، ومفيش أي رسوم على التحميل. بتدفع تمن الطلب عند الاستلام بس.</div></div>
+
+  <div class="section-title"><h2>روابط مهمة</h2></div>
+  <div class="rows">
+    <a class="row" href="/privacy-policy"><span class="ic">🔒</span>سياسة الخصوصية<span class="chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#84909D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span></a>
+    <a class="row" href="/terms"><span class="ic">📄</span>الشروط والأحكام<span class="chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#84909D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span></a>
+    <a class="row" href="/delete-account"><span class="ic">🗑️</span>حذف الحساب<span class="chev"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#84909D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span></a>
+  </div>
+
+  <footer>للتواصل: <a href="mailto:sari3eg@gmail.com">sari3eg@gmail.com</a><br>سريع — ملوى، المنيا، مصر</footer>
+</div>
+<script>
+fetch('/latest.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(!j)return;
+  if(j.build){document.getElementById('ver').textContent='1.0.'+j.build;}
+  if(j.size_mb){document.getElementById('sz').textContent=j.size_mb;}
+}).catch(function(){});
+</script>
+</body>
+</html>
