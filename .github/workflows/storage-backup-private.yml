@@ -3,7 +3,7 @@ name: Sari3 private docs backup
 # نسخة شهرية مشفّرة من المستندات الخاصة:
 # prescriptions, payment-receipts, delivery-proofs, partner-documents, captain-docs
 # محتاجة سيكرت SUPABASE_SERVICE_ROLE_KEY (Project Settings → API → service_role).
-# لو السيكرت مش موجود، الرن بينتهي بنجاح مع ملاحظة إن القسم اتخطى — مش بيفشّل حاجة.
+# لو السيكرت مش موجود، الرن بيفشل بخطأ واضح (exit 1) — عشان النسخة ما تتخطاش بصمت.
 # النسخة بتتشفّر AES-256-CBC بمفتاح الـservice_role نفسه، وبتترفع على ريليز draft.
 
 on:
@@ -33,9 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${SR:-}" ]; then
-            echo "::notice title=السيكرت ناقص::SUPABASE_SERVICE_ROLE_KEY مش متسجّل — نسخة المستندات الخاصة اتخطت. ضيفه من Project Settings → API → service_role."
-            echo "SKIP=1" >> "$GITHUB_ENV"
-            exit 0
+            echo "::error title=السيكرت ناقص::SUPABASE_SERVICE_ROLE_KEY مش متسجّل — نسخة المستندات الخاصة مش هتتنفّذ. ضيفه من Project Settings → API → service_role، وبعدها شغّل الووركفلو يدوي."
+            exit 1
           fi
 
       - name: تجهيز لينك الاتصال
